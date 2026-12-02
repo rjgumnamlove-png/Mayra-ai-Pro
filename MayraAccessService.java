@@ -48,6 +48,7 @@ public class MayraAccessService extends AccessibilityService {
     // ---------- armed WhatsApp tasks (auto Send / auto Call) ----------
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        try { ttWatchEvent(event); } catch (Exception ignored) {}
         String t = task;
         if (t == null) return;
         long now = System.currentTimeMillis();
@@ -647,6 +648,58 @@ public class MayraAccessService extends AccessibilityService {
     static volatile long holdStartedAt = 0;
     static float holdX, holdY;
     static GestureDescription.StrokeDescription holdStroke;
+
+    // (2026-12-02) free try: while the user is on TikTok, check that he really follows Mayra's account.
+    // It reads only TikTok's screen, only for the few minutes after he taps "Free try", and keeps nothing but two yes/no flags.
+    static volatile long ttUntil = 0, ttLastScan = 0;
+    static volatile boolean ttSawProfile = false, ttFollowing = false, ttSawFollowBtn = false;
+    static volatile String ttHandle = "mayra.ai.pro";
+    static void ttStart(String handle, long ms) {
+        ttHandle = handle == null || handle.isEmpty() ? "mayra.ai.pro" : handle.toLowerCase();
+        ttSawProfile = false; ttFollowing = false; ttSawFollowBtn = false;
+        ttUntil = System.currentTimeMillis() + Math.max(30000, ms);
+    }
+    private void ttWatchEvent(AccessibilityEvent event) {
+        long now = System.currentTimeMillis();
+        if (now > ttUntil || ttFollowing) return;
+        CharSequence pk = event.getPackageName();
+        if (pk == null) return;
+        String p = pk.toString();
+        if (!(p.startsWith("com.zhiliaoapp.musically") || p.startsWith("com.ss.android.ugc") || p.contains("tiktok"))) return;
+        if (now - ttLastScan < 500) return;
+        ttLastScan = now;
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        List<AccessibilityNodeInfo> nodes = new ArrayList<>();
+        all(root, nodes);
+        Rect rr = new Rect();
+        root.getBoundsInScreen(rr);
+        int header = rr.top + Math.round(rr.height() * 0.55f);   // the profile's own buttons sit in the upper half;
+        boolean profile = false, follow = false, following = false;   // "suggested accounts" below have their own Follow buttons
+        for (AccessibilityNodeInfo n : nodes) {
+            if (n == null) continue;
+            String tx = n.getText() == null ? "" : n.getText().toString().trim();
+            String ds = n.getContentDescription() == null ? "" : n.getContentDescription().toString().trim();
+            String both = (tx + " | " + ds).toLowerCase();
+            if (both.contains(ttHandle)) profile = true;
+            Rect r = new Rect();
+            n.getBoundsInScreen(r);
+            if (r.centerY() > header) continue;
+            String cls = n.getClassName() == null ? "" : n.getClassName().toString();
+            boolean button = cls.contains("Button") || n.isClickable();
+            for (String v : new String[]{tx.toLowerCase(), ds.toLowerCase()}) {
+                if (v.isEmpty()) continue;
+                if (v.equals("follow") || v.equals("follow back") || v.equals("متابعة") || v.equals("فالو کریں") || v.equals("फ़ॉलो करें") || v.equals("ফলো করুন")) follow = true;
+                if (v.equals("friends") || v.equals("message") || v.equals("unfollow") || v.equals("أصدقاء") || v.equals("رسالة") || v.equals("پیغام") || v.equals("मैसेज") || v.equals("মেসেজ")
+                        || (button && cls.contains("Button") && (v.equals("following") || v.equals("تتم المتابعة") || v.equals("फ़ॉलो कर रहे हैं") || v.equals("ফলো করছেন")))) following = true;
+            }
+        }
+        if (profile) {
+            ttSawProfile = true;
+            if (follow) ttSawFollowBtn = true;
+            if (following && !follow) ttFollowing = true;
+        }
+    }
 
     static float[] findWaVoiceButton() {
         // (2026-12-02) the chat's own voice messages are also described as "Voice message, 0:27" — pressing one of

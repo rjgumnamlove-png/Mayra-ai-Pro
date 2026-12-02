@@ -285,6 +285,24 @@ public class MayraAccessPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void ttWatch(PluginCall call) {
+        Double ms = call.getDouble("ms", 300000.0);
+        MayraAccessService.ttStart(call.getString("handle", "mayra.ai.pro"), ms == null ? 300000L : ms.longValue());
+        JSObject o = new JSObject();
+        o.put("ok", MayraAccessService.instance != null);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void ttState(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("sawProfile", MayraAccessService.ttSawProfile);
+        o.put("following", MayraAccessService.ttFollowing);
+        o.put("sawFollowButton", MayraAccessService.ttSawFollowBtn);
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void waVoiceState(PluginCall call) {
         JSObject o = new JSObject();
         o.put("holding", MayraAccessService.holding);
