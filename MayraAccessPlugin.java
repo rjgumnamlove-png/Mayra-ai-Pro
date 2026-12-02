@@ -269,6 +269,25 @@ public class MayraAccessPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void waVoiceLockNow(PluginCall call) {
+        JSObject o = new JSObject();
+        float[] b = MayraAccessService.findWaVoiceButton();
+        if (b == null) { o.put("ok", false); o.put("error", "WhatsApp mic button not found"); call.resolve(o); return; }
+        Double dy = call.getDouble("dy", 0.0);
+        o.put("ok", MayraAccessService.voiceLockGesture(b[0], b[1], dy == null ? 0f : dy.floatValue()));
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void waVoiceCancel(PluginCall call) {
+        JSObject o = new JSObject();
+        float[] b = MayraAccessService.findWaVoiceButton();
+        if (b == null) { o.put("ok", false); call.resolve(o); return; }
+        o.put("ok", MayraAccessService.voiceCancelGesture(b[0], b[1]));
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void waVoiceStop(PluginCall call) {
         MayraAccessService.voiceHoldStop();
         JSObject o = new JSObject();

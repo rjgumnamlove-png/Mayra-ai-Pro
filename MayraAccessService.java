@@ -785,6 +785,49 @@ public class MayraAccessService extends AccessibilityService {
     // the next continued stroke lifts the finger, and WhatsApp sends the recording
     static void voiceHoldStop() { holding = false; }
 
+    // (2026-12-02) the whole "press, wait, slide up onto the lock, let go" as ONE gesture chain inside Android,
+    // so nothing from the page can delay it or cut it in the middle. After it, WhatsApp records on its own.
+    static boolean voiceLockGesture(final float x, final float y, float dy) {
+        final MayraAccessService s = instance;
+        if (s == null || Build.VERSION.SDK_INT < 26) return false;
+        if (dy <= 0) dy = Math.max(200f, realMetrics(s).heightPixels * 0.22f);
+        final float up = dy;
+        holding = false; holdStroke = null; lockPending = false; locked = false;
+        try {
+            Path p1 = new Path();
+            p1.moveTo(x, y);
+            final GestureDescription.StrokeDescription s1 = new GestureDescription.StrokeDescription(p1, 0, 550, true);
+            return s.dispatchGesture(new GestureDescription.Builder().addStroke(s1).build(), new GestureResultCallback() {
+                @Override public void onCompleted(GestureDescription d) {
+                    try {
+                        Path p2 = new Path();
+                        p2.moveTo(x, y);
+                        p2.lineTo(x, Math.max(1f, y - up));
+                        GestureDescription.StrokeDescription s2 = s1.continueStroke(p2, 0, 600, false);
+                        s.dispatchGesture(new GestureDescription.Builder().addStroke(s2).build(), new GestureResultCallback() {
+                            @Override public void onCompleted(GestureDescription d2) { locked = true; }
+                            @Override public void onCancelled(GestureDescription d2) { locked = false; }
+                        }, null);
+                    } catch (Exception e) { locked = false; }
+                }
+                @Override public void onCancelled(GestureDescription d) { locked = false; }
+            }, null);
+        } catch (Exception e) { return false; }
+    }
+
+    // (2026-12-02) throw a recording away the WhatsApp way: press the mic and slide left ("slide to cancel")
+    static boolean voiceCancelGesture(float x, float y) {
+        MayraAccessService s = instance;
+        if (s == null || Build.VERSION.SDK_INT < 24) return false;
+        try {
+            Path p = new Path();
+            p.moveTo(x, y);
+            p.lineTo(Math.max(1f, x - realMetrics(s).widthPixels * 0.6f), y);
+            return s.dispatchGesture(new GestureDescription.Builder()
+                    .addStroke(new GestureDescription.StrokeDescription(p, 0, 700)).build(), null, null);
+        } catch (Exception e) { return false; }
+    }
+
     // (2026-12-02) lock the recording: the held finger slides up by dy pixels onto WhatsApp's lock and lifts.
     // Then the recording keeps going without a held finger, and it is sent with WhatsApp's own Send button.
     static volatile boolean lockPending = false, locked = false;
