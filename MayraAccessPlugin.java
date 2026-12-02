@@ -177,6 +177,30 @@ public class MayraAccessPlugin extends Plugin {
         call.resolve(o);
     }
 
+    // (2026-12-02) every app on the phone that has an icon: name + package, so any app can be opened by its name
+    @PluginMethod
+    public void apps(PluginCall call) {
+        JSObject o = new JSObject();
+        JSArray arr = new JSArray();
+        try {
+            PackageManager pm = getContext().getPackageManager();
+            Intent main = new Intent(Intent.ACTION_MAIN);
+            main.addCategory(Intent.CATEGORY_LAUNCHER);
+            java.util.List<android.content.pm.ResolveInfo> list = pm.queryIntentActivities(main, 0);
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            for (android.content.pm.ResolveInfo ri : list) {
+                String p = ri.activityInfo.packageName;
+                if (!seen.add(p)) continue;
+                JSObject a = new JSObject();
+                a.put("name", String.valueOf(ri.loadLabel(pm)));
+                a.put("pkg", p);
+                arr.put(a);
+            }
+        } catch (Exception ignored) {}
+        o.put("apps", arr);
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void openApp(PluginCall call) {
         JSObject o = new JSObject();
@@ -285,6 +309,31 @@ public class MayraAccessPlugin extends Plugin {
         if (b == null) { o.put("ok", false); call.resolve(o); return; }
         o.put("ok", MayraAccessService.voiceCancelGesture(b[0], b[1]));
         call.resolve(o);
+    }
+
+    @PluginMethod
+    public void learnStart(PluginCall call) {
+        MayraAccessService.learnStart();
+        JSObject o = new JSObject(); o.put("ok", MayraAccessService.instance != null); call.resolve(o);
+    }
+
+    @PluginMethod
+    public void learnStop(PluginCall call) {
+        JSObject o = new JSObject();
+        try { o.put("steps", new JSArray(MayraAccessService.learnStop().toString())); } catch (Exception e) { o.put("steps", new JSArray()); }
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void learnState(PluginCall call) {
+        JSObject o = new JSObject(); o.put("learning", MayraAccessService.learning); o.put("count", MayraAccessService.learnCount()); call.resolve(o);
+    }
+
+    @PluginMethod
+    public void nodeAct(PluginCall call) {
+        JSObject o = new JSObject();
+        String r = MayraAccessService.nodeAct(call.getString("id", ""), call.getString("text", ""), call.getString("desc", ""), Boolean.TRUE.equals(call.getBoolean("long", false)));
+        o.put("ok", "ok".equals(r)); o.put("result", r); call.resolve(o);
     }
 
     @PluginMethod

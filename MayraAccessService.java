@@ -49,6 +49,7 @@ public class MayraAccessService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         try { ttWatchEvent(event); } catch (Exception ignored) {}
+        try { learnEvent(event); } catch (Exception ignored) {}
         String t = task;
         if (t == null) return;
         long now = System.currentTimeMillis();
@@ -323,6 +324,8 @@ public class MayraAccessService extends AccessibilityService {
         else if ("notifications".equals(action)) a = GLOBAL_ACTION_NOTIFICATIONS;
         else if ("quick_settings".equals(action)) a = GLOBAL_ACTION_QUICK_SETTINGS;
         else if ("back".equals(action)) a = GLOBAL_ACTION_BACK;
+        else if ("screenshot".equals(action) && Build.VERSION.SDK_INT >= 28) a = 9;    // GLOBAL_ACTION_TAKE_SCREENSHOT (2026-12-02)
+        else if ("lock".equals(action) && Build.VERSION.SDK_INT >= 28) a = 8;          // GLOBAL_ACTION_LOCK_SCREEN: screen off
         else return false;
         return s.performGlobalAction(a);
     }
@@ -699,6 +702,119 @@ public class MayraAccessService extends AccessibilityService {
             if (follow) ttSawFollowBtn = true;
             if (following && !follow) ttFollowing = true;
         }
+    }
+
+    // ===== (2026-12-02) Train Mayra: while "learning" is on, each tap / long-press / typing / scroll he does is noted
+    // as WHAT was used (the button's name, id and type), not where it was — so the lesson works on any screen size.
+    // Only these small notes are kept; no picture, no video. Mayra's own app and keyboards are ignored.
+    static volatile boolean learning = false;
+    static final ArrayList<JSONObject> learnSteps = new ArrayList<>();
+    static void learnStart() { synchronized (learnSteps) { learnSteps.clear(); } learning = true; }
+    static JSONArray learnStop() { learning = false; synchronized (learnSteps) { JSONArray a = new JSONArray(); for (JSONObject o : learnSteps) a.put(o); return a; } }
+    static int learnCount() { synchronized (learnSteps) { return learnSteps.size(); } }
+    private void learnEvent(AccessibilityEvent e) {
+        if (!learning) return;
+        int t = e.getEventType();
+        if (t != AccessibilityEvent.TYPE_VIEW_CLICKED && t != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
+                && t != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED && t != AccessibilityEvent.TYPE_VIEW_SCROLLED
+                && t != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        CharSequence pkc = e.getPackageName();
+        String pk = pkc == null ? "" : pkc.toString();
+        if (pk.isEmpty() || pk.equals(getPackageName()) || pk.contains("inputmethod") || pk.contains("keyboard") || pk.equals("com.android.systemui")) return;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("pkg", pk);
+            o.put("at", System.currentTimeMillis());
+            AccessibilityNodeInfo n = e.getSource();
+            String text = "", desc = "", id = "", cls = e.getClassName() == null ? "" : e.getClassName().toString();
+            if (n != null) {
+                text = n.getText() == null ? "" : n.getText().toString();
+                desc = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+                id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+                if (n.getClassName() != null) cls = n.getClassName().toString();
+                // a tap on an icon inside a button: borrow the name of the nearest named parent
+                AccessibilityNodeInfo p = n;
+                for (int i = 0; i < 3 && text.isEmpty() && desc.isEmpty() && p != null; i++) {
+                    p = p.getParent();
+                    if (p == null) break;
+                    if (p.getContentDescription() != null) desc = p.getContentDescription().toString();
+                    if (id.isEmpty() && p.getViewIdResourceName() != null) id = p.getViewIdResourceName();
+                }
+                Rect r = new Rect(); n.getBoundsInScreen(r);
+                DisplayMetrics dm = realMetrics(this);
+                o.put("x", Math.round(100f * r.exactCenterX() / Math.max(1, dm.widthPixels)));
+                o.put("y", Math.round(100f * r.exactCenterY() / Math.max(1, dm.heightPixels)));
+            }
+            if (t == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                List<CharSequence> tl = e.getText();
+                text = (tl != null && !tl.isEmpty() && tl.get(0) != null) ? tl.get(0).toString() : text;
+                o.put("type", "type");
+            } else if (t == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) o.put("type", "long");
+            else if (t == AccessibilityEvent.TYPE_VIEW_SCROLLED) o.put("type", "scroll");
+            else if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { o.put("type", "screen"); List<CharSequence> tl = e.getText(); if (tl != null && !tl.isEmpty() && tl.get(0) != null) text = tl.get(0).toString(); }
+            else o.put("type", "tap");
+            o.put("text", text.length() > 120 ? text.substring(0, 120) : text);
+            o.put("desc", desc.length() > 120 ? desc.substring(0, 120) : desc);
+            o.put("id", id);
+            o.put("cls", cls);
+            synchronized (learnSteps) {
+                int last = learnSteps.size() - 1;
+                if (last >= 0) {
+                    JSONObject prev = learnSteps.get(last);
+                    String pt = prev.optString("type");
+                    // typing: one step per box (its final text); scrolling and screens: no repeats in a row
+                    if (("type".equals(pt) && "type".equals(o.optString("type")) && prev.optString("id").equals(id) && prev.optString("pkg").equals(pk))
+                            || ("scroll".equals(pt) && "scroll".equals(o.optString("type")))
+                            || ("screen".equals(pt) && "screen".equals(o.optString("type")))) { learnSteps.set(last, o); return; }
+                }
+                if (learnSteps.size() < 80) learnSteps.add(o);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // do one learned step: find the element by its id, then its name, on the screen as it is NOW; tap or long-press it
+    static String nodeAct(String id, String text, String desc, boolean longPress) {
+        MayraAccessService s = instance;
+        if (s == null) return "no-service";
+        for (AccessibilityNodeInfo root : roots()) {
+            if (root == null) continue;
+            AccessibilityNodeInfo hit = null;
+            if (id != null && !id.isEmpty()) {
+                List<AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByViewId(id);
+                if (l != null) for (AccessibilityNodeInfo n : l) {
+                    if (n == null || !n.isVisibleToUser()) continue;
+                    String nt = n.getText() == null ? "" : n.getText().toString(), nd = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+                    // the same id can repeat (a list): prefer the one with the same name, else the first visible
+                    if (hit == null) hit = n;
+                    if ((!text.isEmpty() && text.equals(nt)) || (!desc.isEmpty() && desc.equals(nd))) { hit = n; break; }
+                }
+            }
+            if (hit == null) {
+                List<AccessibilityNodeInfo> all = new ArrayList<>();
+                all(root, all);
+                for (AccessibilityNodeInfo n : all) {
+                    if (n == null || !n.isVisibleToUser()) continue;
+                    String nt = n.getText() == null ? "" : n.getText().toString(), nd = n.getContentDescription() == null ? "" : n.getContentDescription().toString();
+                    if ((!desc.isEmpty() && desc.equalsIgnoreCase(nd)) || (!text.isEmpty() && text.equalsIgnoreCase(nt))) { hit = n; break; }
+                }
+            }
+            if (hit == null) continue;
+            AccessibilityNodeInfo t = hit;
+            int act = longPress ? AccessibilityNodeInfo.ACTION_LONG_CLICK : AccessibilityNodeInfo.ACTION_CLICK;
+            for (int i = 0; i < 4 && t != null; i++) {
+                if ((longPress ? t.isLongClickable() : t.isClickable()) && t.performAction(act)) return "ok";
+                t = t.getParent();
+            }
+            // nothing clickable said yes: press the element's own spot with a finger gesture
+            Rect r = new Rect(); hit.getBoundsInScreen(r);
+            if (Build.VERSION.SDK_INT >= 24 && r.width() > 0) {
+                Path pth = new Path(); pth.moveTo(r.exactCenterX(), r.exactCenterY());
+                boolean ok = s.dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(pth, 0, longPress ? 700 : 60)).build(), null, null);
+                return ok ? "ok" : "gesture-failed";
+            }
+            return "not-clickable";
+        }
+        return "not-found";
     }
 
     static float[] findWaVoiceButton() {
