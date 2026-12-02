@@ -674,6 +674,21 @@ public class MayraAccessService extends AccessibilityService {
     private static void holdNext(final boolean keep) {
         final MayraAccessService s = instance;
         if (s == null || Build.VERSION.SDK_INT < 26 || holdStroke == null) { holding = false; return; }
+        if (lockPending && keep) {                 // (2026-12-02) slide up to WhatsApp's lock, then lift: recording goes on by itself
+            lockPending = false;
+            try {
+                Path up = new Path();
+                up.moveTo(holdX, holdY);
+                up.lineTo(holdX, Math.max(1f, holdY - lockDy));
+                holdStroke = holdStroke.continueStroke(up, 0, 650, false);
+                GestureDescription g = new GestureDescription.Builder().addStroke(holdStroke).build();
+                s.dispatchGesture(g, new GestureResultCallback() {
+                    @Override public void onCompleted(GestureDescription d) { holding = false; holdStroke = null; locked = true; }
+                    @Override public void onCancelled(GestureDescription d) { holding = false; holdStroke = null; }
+                }, null);
+            } catch (Exception e) { holding = false; holdStroke = null; }
+            return;
+        }
         Path p = new Path();
         p.moveTo(holdX, holdY);
         try {
@@ -693,7 +708,7 @@ public class MayraAccessService extends AccessibilityService {
     static boolean voiceHoldStart(float x, float y) {
         final MayraAccessService s = instance;
         if (s == null || Build.VERSION.SDK_INT < 26 || holding) return false;
-        holdX = x; holdY = y;
+        holdX = x; holdY = y; lockPending = false; locked = false;
         Path p = new Path();
         p.moveTo(x, y);
         holdStroke = new GestureDescription.StrokeDescription(p, 0, 400, true);
@@ -709,6 +724,18 @@ public class MayraAccessService extends AccessibilityService {
 
     // the next continued stroke lifts the finger, and WhatsApp sends the recording
     static void voiceHoldStop() { holding = false; }
+
+    // (2026-12-02) lock the recording: the held finger slides up by dy pixels onto WhatsApp's lock and lifts.
+    // Then the recording keeps going without a held finger, and it is sent with WhatsApp's own Send button.
+    static volatile boolean lockPending = false, locked = false;
+    static volatile float lockDy = 0;
+    static boolean voiceLock(float dy) {
+        MayraAccessService s = instance;
+        if (s == null || !holding || holdStroke == null) return false;
+        if (dy <= 0) dy = Math.max(200f, realMetrics(s).heightPixels * 0.22f);
+        lockDy = dy; locked = false; lockPending = true;
+        return true;
+    }
 
     static boolean hideKeyboard() {
         MayraAccessService s = instance;

@@ -386,7 +386,7 @@ async function start(){
   stopping=false;$('start').disabled=true;status('مائیک کی اجازت درکار ہے…');
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:false,autoGainControl:true}});try{stream.getAudioTracks().forEach(t=>{t.onmute=()=>dbg('MIC muted by the system');t.onunmute=()=>dbg('mic unmuted');t.onended=()=>dbg('MIC ended')})}catch(e){}
-    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:''));if(live&&ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);outG.connect(cp);cp.connect(ctx.destination);
+    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);outG.connect(cp);cp.connect(ctx.destination);
     status('Gemini سے جڑ رہا ہے…');
     const w=ws=new WebSocket(URL_+encodeURIComponent(key));
     w.addEventListener('open',function(){if(w===ws)status('Gemini سے کنکشن ہو گیا، سیٹ اپ ہو رہا ہے…')});
@@ -409,7 +409,7 @@ function setupMsg(){return {setup:{
       model:'models/'+modelName(),
       generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:(window.__tcVoice&&window.__tcVoice())||$('voice').value}}}},
       systemInstruction:{parts:[{text:SPEAK_ONLY+persona()+sysExtra()}]},
-      inputAudioTranscription:{},outputAudioTranscription:{},tools:(function(T){return $('gs').checked?[{googleSearch:{}}].concat(T):T})(window.__tcFilter?window.__tcFilter(TOOLS):TOOLS),...(noExtras?{}:{realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',prefixPaddingMs:160,silenceDurationMs:700},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}})}}}
+      inputAudioTranscription:{},outputAudioTranscription:{},tools:(function(T){return $('gs').checked?[{googleSearch:{}}].concat(T):T})(window.__tcFilter?window.__tcFilter(TOOLS):TOOLS),...(noExtras?{}:{realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',prefixPaddingMs:160,silenceDurationMs:700},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}})}}}
 function wsCloseHandler(w){return e=>{dbg('websocket closed, code='+e.code);
        if(w===ws&&!live&&!stopping){status('⚠ Gemini کنکشن بند ہوا: کوڈ '+e.code+(e.reason?' · '+e.reason:''))}
       if(w!==ws)return;
@@ -4480,7 +4480,7 @@ function recBegin(mode,name){
   REC.mode=mode;REC.name=name;REC.on=true;REC.chunks=[];REC.len=0;REC.total=0;REC.bytes=0;REC.uri='';REC.path='';REC.mem=[];REC.err='';REC.t0=Date.now();REC.q=Promise.resolve();
   recTap();recUi();dbg('recording: started '+name+' ('+mode+')');
 }
-async function recStart(){
+async function recStart(){try{MICQ.quiet(3500)}catch(e){}
   if(REC.on)return {ok:true,already:true};
   if(REC.busy)return {ok:false,error:'the last recording is still being saved'};
   const preCall=!live||!ctx;   // pressed before the call: recording starts now, her voices are added the moment the call starts
@@ -4497,7 +4497,7 @@ async function recStart(){
   recBegin(recSaver()?'wav':'mem',recStamp()+'.wav');recToast('● Recording started');
   return {ok:true,recording:'voices only (this build has no screen recorder)'};
 }
-async function recStop(){
+async function recStop(){try{MICQ.quiet(2500)}catch(e){}
   if(!REC.on)return {ok:false,error:'not recording'};
   REC.on=false;REC.busy=true;const secs=Math.round((Date.now()-REC.t0)/1000);recUntap();recUi();
   await recFlush();await REC.q;
@@ -5605,7 +5605,7 @@ function vnEnd(ok,why){clearTimeout(VN.timer);const name=VN.name,pkg=VN.pkg,msg=
 const _playVN=play;
 play=function(u){
   if(VN.phase==='await'){VN.q.push(u);if(VN.q.length===1){VN.phase='arming';(async function(){
-      const MA=plug('MayraAccess');let r=null;try{r=await MA.waVoiceStart()}catch(e){}
+      const MA=plug('MayraAccess');let r=null;try{r=await vnArm(MA)}catch(e){}
       if(!r||!r.ok){const q=VN.q;VN.q=[];vnEnd(false,'WhatsApp mic button was not found');q.forEach(x=>_playVN(x));return}
       dbg('voice note: holding WhatsApp\'s mic');await new Promise(z=>setTimeout(z,750));
       VN.phase='play';VN.aud=Date.now();const q=VN.q;VN.q=[];q.forEach(x=>_playVN(x));
@@ -5790,7 +5790,7 @@ tool=async function(n,a){
   const nmV=String(a.contact||'').trim(),nuV=String(a.number||'');
   if(/\d{7,}/.test(String(a.number||'').replace(/\D/g,''))){delete a.contact}   // the chosen number decides, never the fuzzy name
   const rV=await _toolVNC.call(this,n,a);
-  try{if(nmV&&!/^[+\d][\d\s-]{6,}$/.test(nmV)){if(VN.phase)VN.name=nmV;if(rV&&typeof rV.instruction==='string'){const d=nuV.replace(/\D/g,'');rV.instruction=rV.instruction.split(nuV).join(nmV);if(d)rV.instruction=rV.instruction.split(d).join(nmV)}}}catch(e){}
+  try{if(nmV&&!/^[+\d][\d\s-]{6,}$/.test(nmV)){if(VN.phase)VN.name=nmV;if(rV&&typeof rV.instruction==='string'){const d=nuV.replace(/\D/g,'');if(nuV)rV.instruction=rV.instruction.split(nuV).join(nmV);if(d)rV.instruction=rV.instruction.split(d).join(nmV)}}}catch(e){}
   return rV};
 const _sxVNC=sysExtra;
 sysExtra=function(){const t=_sxVNC.apply(this,arguments);
@@ -5880,7 +5880,7 @@ function ntSave(){const c={on:$('ntOn').checked,msgs:$('ntMsgs').checked,night:$
   /* tell the listener whether Mayra is talking live right now (heartbeat) */
   setInterval(()=>{const P=ntP();if(!P)return;const on=!!(live&&ws&&ws.readyState===1);if(on||NT.liveSent!==on){NT.liveSent=on;try{P.setLive({live:on})}catch(e){}}},6000);
   /* events from the listener */
-  setTimeout(()=>{const P=ntP();if(!P||!P.addListener)return;try{P.addListener('notif',ev=>{NT.last=ev;
+  setTimeout(()=>{const P=ntP();if(!P||!P.addListener)return;try{P.addListener('notif',ev=>{try{MICQ.quiet(1500)}catch(e){}NT.last=ev;
     if(!(live&&ws&&ws.readyState===1))return;
     const who=ev.who||'an unknown number',app=ev.app==='phone'?'a normal phone (SIM)':ev.app;
     const what=ev.kind==='call'?('An incoming '+app+' call from "'+who+'"'+(ev.repeat>1?(' — the '+ev.repeat+'th time in a few minutes'):'')+'.'+(ev.canAnswer?' You can answer or decline it with phone_alert.':''))
@@ -6149,9 +6149,11 @@ tool=async function(n,a){
   if(!/contact not found|could not open the chat|mic button is not visible/i.test(err))return r;
   const who=String(a.contact||'').trim();if(!who||/^[+\d][\d\s-]{6,}$/.test(who))return r;
   const MA=await maOk();if(!MA||!MA.waVoiceFind)return r;
+  try{const it=await vnRead(MA);if(it.some(x=>/isn.t on whatsapp|not on whatsapp|invite to whatsapp/i.test(vnLab(x)))){try{await MA.uiClick({label:'Cancel'})}catch(e){}
+    return{error:'that saved number of '+who+' is not on WhatsApp, so nothing was sent',message:'Tell him this number has no WhatsApp and ask if he means another saved number of '+who+'.'}}}catch(e){}
   let pkg=null;try{const w=await MA.waInstalled();
     if(a.account==='business')pkg=w.business?WA.B:null;else if(a.account==='normal')pkg=w.normal?WA.N:null;
-    else if(w.normal&&w.business)return{status:'ask_user',message:who+' was not found by number, so you will search the name inside WhatsApp. Ask him in one short line: normal WhatsApp or Business? Then call whatsapp_voice again with account set.'};
+    else if(w.normal&&w.business){const h=heSaidAccount();pkg=h==='business'?WA.B:WA.N}
     else pkg=w.normal?WA.N:(w.business?WA.B:null)}catch(e){pkg=WA.N}
   if(!pkg)return{error:'WhatsApp is not installed'};
   const name=await waSearchOpen(MA,pkg,who);
@@ -6166,6 +6168,7 @@ const _vnEndFIX=vnEnd;
 vnEnd=function(ok,why){
   if(ok){const spoke=VN.aud&&Date.now()-VN.aud>900;
     if(!spoke){ok=false;why='her voice did not reach the recording'}
+    else if(VN.lockSent){VN.lockSent=false}
     else{const MA=plug('MayraAccess');if(MA&&MA.waVoiceState){
       return (async()=>{let h=null;try{const st=await MA.waVoiceState();h=st&&st.holding}catch(e){}
         if(h===false)return _vnEndFIX.call(this,false,'WhatsApp stopped the recording before it finished (the press was cancelled), so it was not sent');
@@ -6173,13 +6176,13 @@ vnEnd=function(ok,why){
   return _vnEndFIX.call(this,ok,why)};
 // her mic, if it could not come back while WhatsApp was in front, comes back the moment Mayra is visible again
 const _vnMicRestoreFIX=vnMicRestore;
-vnMicRestore=async function(){const r=await _vnMicRestoreFIX.apply(this,arguments);
+vnMicRestore=async function(){VN.restoring=true;let r;try{r=await _vnMicRestoreFIX.apply(this,arguments)}finally{VN.restoring=false}
   try{if(live&&!(stream&&stream.getAudioTracks().some(t=>t.readyState==='live'))){VN.micFix=true;dbg('voice note: mic not back yet; will retry when Mayra is visible')}}catch(e){}return r};
 document.addEventListener('visibilitychange',async function(){
   if(document.hidden||!VN.micFix||!live||!ctx||VN.phase)return;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:false,autoGainControl:true}});
     src=ctx.createMediaStreamSource(stream);if(node)src.connect(node);VN.micFix=false;dbg('voice note: mic back after return')}catch(e){VN.micFix=false;dbg('voice note: mic retry failed '+e)}});
-try{Object.defineProperty(window,'__vnMicOff',{configurable:true,get:function(){return !!(VN.micOff||VN.micFix)}})}catch(e){}
+try{Object.defineProperty(window,'__vnMicOff',{configurable:true,get:function(){return !!(VN.micOff||VN.micFix||VN.restoring)}})}catch(e){}
 // while a voice note is made, her sound must keep playing even if Android pauses it for a moment
 setInterval(function(){try{if(VN.phase&&ctx&&ctx.state!=='running'&&ctx.state!=='closed'){ctx.resume().catch(function(){});dbg('voice note: audio was '+ctx.state+', resumed')}}catch(e){}},400);
 const _sxVNFIX=sysExtra;
@@ -6206,6 +6209,84 @@ tool=async function(n,a){
   return _toolVNNUM.apply(this,arguments)};
 const _sxVNNUM=sysExtra;
 sysExtra=function(){return _sxVNNUM.apply(this,arguments)+' NUMBERS: only use a phone number he said digit by digit or one copied exactly from a tool\'s choices; never guess one, and never use the developer\'s number for anyone else. VOICE STAYS VOICE: if a voice note fails, tell him why and offer to try again; never send a typed message instead unless he says to send text.'};
+/* VNLOCK (2026-12-02, from his log): a held finger gets cancelled by Android after a few seconds, which cut the voice
+   note short. Now the mic is pressed, slid up onto WhatsApp's lock and let go: the recording runs by itself, her voice
+   goes in, then WhatsApp's own Send button is tapped and the chat is checked. Older APKs keep the old way. */
+VN.locked=false;
+const vnRead=async MA=>{try{const r=await MA.uiRead();return (r&&r.items)||[]}catch(e){return[]}};
+const vnLab=x=>String(x.text||'')+' | '+String(x.desc||'');
+async function vnArm(MA){
+  VN.locked=false;
+  const r=await MA.waVoiceStart();
+  if(!r||!r.ok||!MA.waVoiceLock)return r;
+  await zz(450);
+  let lk=null;try{lk=await MA.waVoiceLock({})}catch(e){}
+  if(!lk||!lk.ok)return r;
+  await zz(1100);
+  let st=null;try{st=await MA.waVoiceState()}catch(e){}
+  const items=await vnRead(MA);
+  const send=items.some(x=>/(^|\|\s*)send\s*$/i.test(vnLab(x).trim())||/^send$/i.test(String(x.desc||'').trim()));
+  if((st&&st.locked)||send){VN.locked=true;dbg('voice note: recording locked in WhatsApp (no finger needed)');return{ok:true}}
+  dbg('voice note: lock did not take');return{ok:false,error:'the WhatsApp recording could not be locked'}}
+async function vnSendLocked(MA){
+  try{await MA.uiClick({label:'Send'})}catch(e){}
+  for(let i=0;i<8;i++){await zz(400);let f=null;try{f=await MA.waVoiceFind()}catch(e){}if(f&&f.ok){dbg('voice note: Send tapped, chat back to normal');return true}}
+  return false}
+async function vnDeleteLocked(MA){for(const l of ['Delete','Cancel','Discard']){try{const r=await MA.uiClick({label:l});if(r&&r.ok)return true}catch(e){}}return false}
+const _vnEndLOCK=vnEnd;
+vnEnd=function(ok,why){
+  if(!VN.locked)return _vnEndLOCK.call(this,ok,why);
+  VN.locked=false;const MA=plug('MayraAccess');const spoke=VN.aud&&Date.now()-VN.aud>900;
+  return (async()=>{
+    if(ok&&spoke){const sent=await vnSendLocked(MA);
+      if(sent){VN.lockSent=true;return _vnEndLOCK.call(this,true,why)}
+      await vnDeleteLocked(MA);return _vnEndLOCK.call(this,false,'WhatsApp\'s Send button could not be tapped, so the recording was deleted and nothing was sent')}
+    await vnDeleteLocked(MA);return _vnEndLOCK.call(this,false,why||'her voice did not reach the recording, so it was deleted')})()};
+// he says which WhatsApp: his own words decide ("normal", "simple", "سادہ", "بزنس"), not her guess
+const VNW2={t:[]};
+const _cvcACC=checkVoiceCommand;
+checkVoiceCommand=function(tx){try{VNW2.t.push({at:Date.now(),x:String(tx||'')});VNW2.t=VNW2.t.filter(v=>Date.now()-v.at<45000)}catch(e){}return _cvcACC.apply(this,arguments)};
+function heSaidAccount(){const t=VNW2.t.map(v=>v.x).join(' ');
+  const iN=Math.max(t.search(/نارمل|سادہ|سادے|سمپل|عام\s*والا|normal|simple|نورمل/i),-1),iB=t.search(/بزنس|بیزنس|business/i);
+  if(iN<0&&iB<0)return '';if(iB<0)return 'normal';if(iN<0)return 'business';
+  return t.lastIndexOf(t.match(/بزنس|بیزنس|business/ig).pop())>t.lastIndexOf(t.match(/نارمل|سادہ|سادے|سمپل|عام\s*والا|normal|simple|نورمل/ig).pop())?'business':'normal'}
+// his setup: Pakistani numbers on the normal WhatsApp, Saudi ones on Business; never ask again when it is clear
+try{if(!localStorage.getItem('mayra_wa_map_fix1')){const m=waMap();m['92']=WA.N;if(!m['966'])m['966']=WA.B;localStorage.setItem('mayra_wa_map',JSON.stringify(m));localStorage.setItem('mayra_wa_map_fix1','1')}}catch(e){}
+const _waPkgForACC=waPkgFor;
+waPkgFor=async function(phone,account){const r=await _waPkgForACC.apply(this,arguments);
+  if(r&&r.ask){const cc=String(r.cc||'');return{pkg:cc==='966'?WA.B:WA.N}}return r};
+const _toolACC=tool;
+tool=async function(n,a){
+  if(n==='whatsapp_voice'||n==='open_whatsapp'||(n==='call_contact'&&a&&/^whatsapp/.test(String(a.mode||'')))){
+    const said=heSaidAccount();
+    if(said&&a){a=Object.assign({},a,{account:said});if(a.account!==arguments[1].account)dbg('whatsapp: he said '+said+', so '+said+' is used')}
+    const r=await _toolACC.call(this,n,a);
+    // a saved number that is not on WhatsApp: close WhatsApp's box and say so, instead of searching someone else
+    try{if(n==='whatsapp_voice'&&r&&/mic button is not visible|not found/i.test(String(r.error||''))){const MA=plug('MayraAccess');if(MA&&MA.uiRead){const it=await vnRead(MA);
+      if(it.some(x=>/isn.t on whatsapp|not on whatsapp|invite to whatsapp/i.test(vnLab(x)))){try{await MA.uiClick({label:'Cancel'})}catch(e){}
+        return{error:'that saved number is not on WhatsApp, so nothing was sent',message:'Tell him this number of '+(a.contact||'that person')+' has no WhatsApp, and ask if he means another saved number.'}}}}}catch(e){}
+    return r}
+  return _toolACC.apply(this,arguments)};
+// who closed the talk, written to the log (for the developer)
+const _cleanupLOG=cleanup;
+cleanup=function(){try{const st=String(new Error().stack||'').split('\n').slice(2,4).map(x=>x.trim().replace(/\(.*\//,'(').slice(0,60)).join(' ← ');dbg('talk closed by: '+st)}catch(e){}return _cleanupLOG.apply(this,arguments)};
+const _sxVNLOCK=sysExtra;
+sysExtra=function(){return _sxVNLOCK.apply(this,arguments)+' SAME PERSON: send only to the person he named. Never switch to another contact you see on the screen or in a list (for example a recent chat); if his person cannot be found, tell him and ask. WHICH WHATSAPP: Pakistani numbers go from his normal WhatsApp, Saudi numbers from Business; if he names one ("normal", "simple", "business"), use exactly that.'};
+/* MICQ (2026-12-02): 1) a soft voice is heard without leaning into the phone: quiet speech is lifted gently before it
+   goes to Google (and Google listens with high sensitivity); near-silence is left as it is.
+   2) the phone's own beeps (recording start/stop, a notification) never stop her mid-sentence: for a moment after them,
+   while she is talking, the mic sends silence. */
+const MICQ={until:0,lastLog:0,quiet(ms){this.until=Math.max(this.until,Date.now()+ms)}};
+const _onMicQ=onMic;
+onMic=function(f){
+  try{
+    if(Date.now()<MICQ.until&&ctx&&next>ctx.currentTime+0.05){f=new Float32Array(f.length);
+      if(Date.now()-MICQ.lastLog>15000){MICQ.lastLog=Date.now();dbg('mic: a phone beep while she spoke was kept from stopping her')}}
+    else if(!(ctx&&next>ctx.currentTime+0.05)){let e=0;for(let i=0;i<f.length;i+=4)e+=f[i]*f[i];const rms=Math.sqrt(e/(f.length/4));   // only while she is quiet: her own echo is never lifted
+      if(rms>0.008&&rms<0.09){const g=Math.min(2.0,0.09/rms);const o=new Float32Array(f.length);
+        for(let i=0;i<f.length;i++){const v=f[i]*g;o[i]=v>0.95?0.95:v<-0.95?-0.95:v}f=o}}
+  }catch(e){}
+  return _onMicQ.call(this,f)};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){

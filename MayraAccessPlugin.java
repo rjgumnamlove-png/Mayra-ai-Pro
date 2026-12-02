@@ -277,9 +277,18 @@ public class MayraAccessPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void waVoiceLock(PluginCall call) {
+        JSObject o = new JSObject();
+        Double dy = call.getDouble("dy", 0.0);
+        o.put("ok", MayraAccessService.voiceLock(dy == null ? 0f : dy.floatValue()));
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void waVoiceState(PluginCall call) {
         JSObject o = new JSObject();
         o.put("holding", MayraAccessService.holding);
+        o.put("locked", MayraAccessService.locked);
         call.resolve(o);
     }
 
