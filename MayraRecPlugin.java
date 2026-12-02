@@ -58,6 +58,28 @@ public class MayraRecPlugin extends Plugin {
     public void start(PluginCall call) {
         if (ScreenRecordService.running) { call.reject("already recording"); return; }
         try { openPcm(); } catch (Exception e) { call.reject("cannot prepare the sound file"); return; }
+        Boolean bg = call.getBoolean("bg", false);
+        if (bg != null && bg) {
+            // Mayra is behind another app (for example a game): ask Android's permission from a small
+            // see-through screen of its own, so the game stays in front and nothing jumps back to Mayra.
+            final PluginCall pc = call;
+            MayraRecConsentActivity.cb = new MayraRecConsentActivity.Cb() {
+                @Override public void done(final int code, final Intent data) {
+                    getBridge().executeOnMainThread(new Runnable() { public void run() {
+                        if (code != Activity.RESULT_OK || data == null) { pc.reject("denied"); return; }
+                        begin(pc, code, data);
+                    } });
+                }
+            };
+            Intent i = new Intent(getContext(), MayraRecConsentActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            boolean started = false;
+            MayraAccessService s = MayraAccessService.instance;
+            if (s != null) { try { s.startActivity(i); started = true; } catch (Exception ignored) {} }
+            if (!started) { try { getContext().startActivity(i); started = true; } catch (Exception ignored) {} }
+            if (started) return;
+            MayraRecConsentActivity.cb = null;
+        }
         MediaProjectionManager m = (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
         startActivityForResult(call, m.createScreenCaptureIntent(), "recPermission");
     }
@@ -69,6 +91,10 @@ public class MayraRecPlugin extends Plugin {
             call.reject("denied");
             return;
         }
+        begin(call, result.getResultCode(), result.getData());
+    }
+
+    private void begin(PluginCall call, int resultCode, Intent resultData) {
         startCall = call;
         video = null; vStart = 0; vStop = 0;
         ScreenRecordService.listener = new ScreenRecordService.Listener() {
@@ -99,8 +125,8 @@ public class MayraRecPlugin extends Plugin {
             }
         };
         Intent i = new Intent(getContext(), ScreenRecordService.class);
-        i.putExtra("code", result.getResultCode());
-        i.putExtra("data", result.getData());
+        i.putExtra("code", resultCode);
+        i.putExtra("data", resultData);
         if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i);
         else getContext().startService(i);
     }

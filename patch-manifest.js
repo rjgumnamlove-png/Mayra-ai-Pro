@@ -10,7 +10,7 @@ const perms = [
   'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE',
   'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK',
   'android.permission.USE_EXACT_ALARM', 'android.permission.SCHEDULE_EXACT_ALARM',
-  'android.permission.SEND_SMS', 'android.permission.READ_PHONE_STATE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'
+  'android.permission.SEND_SMS', 'android.permission.READ_PHONE_STATE', 'android.permission.ANSWER_PHONE_CALLS', 'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'
 ];
 let add = '';
 for (const p of perms) if (!x.includes('"' + p + '"')) add += '    <uses-permission android:name="' + p + '" />\n';
@@ -57,12 +57,15 @@ if (mode === 'native' || mode === 'access') {
   let svc = '    <service android:name=".MayraAccessService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/mayra_access_config" /></service>\n';
   if (withMedia) svc += '    <service android:name=".ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />\n';
   if (withMedia) svc += '    <service android:name=".ScreenRecordService" android:exported="false" android:foregroundServiceType="mediaProjection" />\n';
+  if (withMedia) svc += '    <activity android:name=".MayraRecConsentActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="com.rjbilal.mayraai.rec" android:excludeFromRecents="true" android:noHistory="false" android:exported="false" android:launchMode="singleTask" />\n';
   x = x.replace('</application>', svc + '</application>');
   javaFiles.push('MayraAccessPlugin.java', 'MayraAccessService.java');
   reg += '        registerPlugin(MayraAccessPlugin.class);\n';
+  javaFiles.push('MayraBubble.java', 'MayraBubblePlugin.java', 'MayraTeamSpeaker.java');
+  reg += '        registerPlugin(MayraBubblePlugin.class);\n';
   if (withMedia) { javaFiles.push('MayraMediaPlugin.java', 'ScreenCaptureService.java'); reg += '        registerPlugin(MayraMediaPlugin.class);\n'; }
   // screen + voice recording of a conversation (one video in the gallery)
-  if (withMedia) { javaFiles.push('MayraRecPlugin.java', 'ScreenRecordService.java'); reg += '        registerPlugin(MayraRecPlugin.class);\n'; }
+  if (withMedia) { javaFiles.push('MayraRecPlugin.java', 'ScreenRecordService.java', 'MayraRecConsentActivity.java'); reg += '        registerPlugin(MayraRecPlugin.class);\n'; }
   fs.mkdirSync('android/app/src/main/res/xml', { recursive: true });
   fs.copyFileSync('mayra_access_config.xml', 'android/app/src/main/res/xml/mayra_access_config.xml');
   fs.mkdirSync('android/app/src/main/res/values', { recursive: true });
@@ -78,6 +81,10 @@ if (fs.existsSync('android/.native_ad_ok')) {
 // Saves files (generated web pages) to Downloads
 javaFiles.push('MayraSave.java');
 reg += '        registerPlugin(MayraSave.class);\n';
+// Call & message alerts: a notification listener (Android runs it even when the app is closed)
+javaFiles.push('MayraNotifyPlugin.java', 'MayraNotifyService.java');
+reg += '        registerPlugin(MayraNotifyPlugin.class);\n';
+x = x.replace('</application>', '    <service android:name=".MayraNotifyService" android:label="Mayra AI · call &amp; message alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>\n</application>');
 // Guide voice (phone's own text-to-speech)
 javaFiles.push('MayraTTS.java');
 reg += '        registerPlugin(MayraTTS.class);\n';
