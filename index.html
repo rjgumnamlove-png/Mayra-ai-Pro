@@ -6171,7 +6171,14 @@ vnEnd=function(ok,why){
     else if(VN.lockSent){VN.lockSent=false}
     else{const MA=plug('MayraAccess');if(MA&&MA.waVoiceState){
       return (async()=>{let h=null;try{const st=await MA.waVoiceState();h=st&&st.holding}catch(e){}
-        if(h===false)return _vnEndFIX.call(this,false,'WhatsApp stopped the recording before it finished (the press was cancelled), so it was not sent');
+        if(h===false){
+          // WhatsApp may have kept recording by itself (locked) when the press ended: then tap its Send now
+          try{const it=await vnRead(MA);if(it.some(x=>/^send$/i.test(String(x.desc||'').trim())||/^send$/i.test(String(x.text||'').trim()))){
+            dbg('voice note: WhatsApp kept recording on its own; tapping Send');
+            if(await vnSendLocked(MA))return _vnEndFIX.call(this,true,why);
+            await vnDeleteLocked(MA);return _vnEndFIX.call(this,false,'WhatsApp\'s Send button could not be tapped, so the recording was deleted and nothing was sent')}}catch(e){}
+        }
+        if(h===false)return _vnEndFIX.call(this,false,'Android let go of WhatsApp\'s mic before she finished, and WhatsApp sends whatever was recorded when the mic is let go — so a cut-short voice note may have gone. Ask him to look at the chat');
         return _vnEndFIX.call(this,true,why)})()}}}
   return _vnEndFIX.call(this,ok,why)};
 // her mic, if it could not come back while WhatsApp was in front, comes back the moment Mayra is visible again
@@ -6217,7 +6224,10 @@ const vnRead=async MA=>{try{const r=await MA.uiRead();return (r&&r.items)||[]}ca
 const vnLab=x=>String(x.text||'')+' | '+String(x.desc||'');
 async function vnArm(MA){
   VN.locked=false;
+  // the keyboard moves WhatsApp's mic up; close it first so the mic is in its usual place
+  try{if(MA.hideKeyboard){await MA.hideKeyboard();await zz(350)}}catch(e){}
   const r=await MA.waVoiceStart();
+  if(r&&r.ok&&!MA.waVoiceLock)dbg('voice note: this APK has no lock yet (old MayraAccessPlugin.java) — using the held press');
   if(!r||!r.ok||!MA.waVoiceLock)return r;
   await zz(450);
   let lk=null;try{lk=await MA.waVoiceLock({})}catch(e){}

@@ -649,6 +649,11 @@ public class MayraAccessService extends AccessibilityService {
     static GestureDescription.StrokeDescription holdStroke;
 
     static float[] findWaVoiceButton() {
+        // (2026-12-02) the chat's own voice messages are also described as "Voice message, 0:27" — pressing one of
+        // those selected the message instead of recording. Now: WhatsApp's mic button by its id first; otherwise only a
+        // described button with no digits in its description, and the lowest one on the screen. The mic sits at the bottom,
+        // or just above the keyboard when the keyboard is open — it is still the lowest such button either way.
+        float[] best = null;
         for (AccessibilityNodeInfo root : roots()) {
             if (root == null || root.getPackageName() == null) continue;
             String pk = root.getPackageName().toString();
@@ -660,15 +665,17 @@ public class MayraAccessService extends AccessibilityService {
                 String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
                 String d = n.getContentDescription() == null ? "" : n.getContentDescription().toString().toLowerCase();
                 boolean byId = id.endsWith(":id/voice_note_btn");
-                boolean byDesc = (d.contains("voice message") || d.contains("voice note") || d.contains("record voice")) && !d.contains("play");
+                boolean byDesc = (d.contains("voice message") || d.contains("voice note") || d.contains("record voice"))
+                        && !d.contains("play") && !d.matches(".*\\d.*") && !id.contains("conversation_row") && !id.contains("message");
                 if (!byId && !byDesc) continue;
                 Rect r = new Rect();
                 n.getBoundsInScreen(r);
                 if (r.width() <= 0 || r.height() <= 0) continue;
-                return new float[]{r.exactCenterX(), r.exactCenterY(), byId ? 1 : 0};
+                if (byId) return new float[]{r.exactCenterX(), r.exactCenterY(), 1};
+                if (best == null || r.exactCenterY() > best[1]) best = new float[]{r.exactCenterX(), r.exactCenterY(), 0};
             }
         }
-        return null;
+        return best;
     }
 
     private static void holdNext(final boolean keep) {
