@@ -5617,7 +5617,7 @@ try{TOOLS[0].functionDeclarations.push(
 )}catch(e){}
 const VN={phase:'',q:[],name:'',pkg:'',msg:'',t0:0,aud:0,timer:null,micOff:false};
 window.__vnActive=()=>!!VN.phase;
-async function vnMicRelease(){try{if(src)src.disconnect()}catch(e){}try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}VN.micOff=true;dbg('voice note: our mic released for WhatsApp')}
+async function vnMicRelease(){try{if(ws&&ws.readyState===1)ws.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))}catch(e){}try{if(src)src.disconnect()}catch(e){}try{if(stream)stream.getTracks().forEach(t=>t.stop())}catch(e){}VN.micOff=true;dbg('voice note: our mic released for WhatsApp')}
 async function vnMicRestore(){if(!VN.micOff)return;VN.micOff=false;
   try{if(!live||!ctx)return;stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:false,autoGainControl:true}});
     src=ctx.createMediaStreamSource(stream);if(node)src.connect(node);dbg('voice note: our mic is back')}catch(e){dbg('voice note: mic restore failed '+e)}}
@@ -6155,14 +6155,21 @@ async function waSearchOpen(MA,pkg,name){
   if(!items.some(x=>/^search$/i.test(lab(x)))){try{await MA.openApp({pkg:pkg})}catch(e){}await zz(1200)}
   try{await MA.uiClick({label:'Search'})}catch(e){}
   await zz(800);
-  try{await MA.uiType({text:name})}catch(e){}
-  await zz(1500);
+  // type only the real name: "Arham Bahi" / "ارحم بھائی" → "Arham" (bhai, jan, sahab… and their misspellings are left out)
+  const HON=/^(bhai|bahi|bhae|bhaai|bai|bhaijan|bhaijaan|jan|jaan|sahab|sahib|saab|sb|sir|uncle|ankal|baji|baaji|appi|api|aapi|bhabhi|chacha|mamu|mamoo|khala|phuppo|ji|بھائی|بھائ|بھائی جان|جان|صاحب|سر|انکل|باجی|آپی|بھابھی|چاچا|ماموں|خالہ|پھوپھو|جی)$/i;
+  const core=String(name).split(/\s+/).filter(w=>w&&!HON.test(w)).join(' ')||String(name);
+  try{await MA.uiType({text:core})}catch(e){}
+  await zz(1200);
   items=await rd();
   let best=null,bs=0;
   for(const x of items){const t=lab(x);if(!t||t.length>60||/^search$/i.test(t)||t.toLowerCase()===String(name).toLowerCase()&&x.editable)continue;
-    let sc=0;try{sc=vnScore(name,t)}catch(e){sc=t.toLowerCase().includes(String(name).toLowerCase())?0.9:0}
+    let sc=0;try{sc=Math.max(vnScore(name,t),vnScore(core,t)*0.97)}catch(e){sc=t.toLowerCase().includes(String(core).toLowerCase())?0.9:0}
+    try{const tw=t.split(/\s+/).filter(Boolean),qw=String(name).toLowerCase().split(/\s+/),cw=core.toLowerCase().split(/\s+/);
+      const qHon=qw.some(w=>HON.test(w)),tHon=tw.some(w=>HON.test(w));
+      if(qHon&&tHon)sc+=0.03;                                                     // he said "bhai" and this one is saved as "… Bhai"
+      sc-=0.03*tw.filter(w=>!HON.test(w)&&!cw.some(c=>{try{return vnScore(c,w)>=0.8}catch(e){return c===w.toLowerCase()}})).length}catch(e){}   // extra words (Ali, Office) count against
     if(sc>bs){bs=sc;best=t}}
-  if(!best||bs<0.8){dbg('voice note: WhatsApp search found no chat for '+name);return false}
+  if(!best||bs<0.76){dbg('voice note: WhatsApp search found no chat for '+name);return false}
   try{await MA.uiClick({label:best})}catch(e){}
   await zz(1300);
   try{if(MA.hideKeyboard)await MA.hideKeyboard()}catch(e){}
@@ -6807,6 +6814,10 @@ tool=async function(n,a){
     // profile picture (top right) → "Manage apps & device"
     let it=await vnRead(MA);const prof=it.find(x=>/account|signed in|profile|اکاؤنٹ|حساب/i.test(String(x.desc||x.text||'')));
     if(prof){try{await MA.uiClick({label:String(prof.desc||prof.text)})}catch(e){}}
+    else{try{const m=await getMap(MA);const tr=(m.items||[]).filter(x=>x.tap&&x.y<=12&&x.x>=78).sort((p,q)=>q.x-p.x)[0];
+      if(tr&&MA.uiTapAt){await MA.uiTapAt({x:tr.x,y:tr.y});dbg('play store: tapped the profile picture at the top right')}}catch(e){}}
+    let man0=await playWait(MA,/manage apps|apps.*device|ایپس اور آلہ|إدارة التطبيقات/i,2500);
+    if(!man0&&MA.uiTapAt){try{await MA.uiTapAt({x:92,y:7})}catch(e){}}   // last try: where the profile picture always sits
     const man=await playWait(MA,/manage apps|apps.*device|ایپس اور آلہ|إدارة التطبيقات/i,6000);
     if(man){try{await MA.uiClick({label:String(man.text||man.desc)})}catch(e){}}
     const st=await playWait(MA,/updates? available|update all|all apps up to date|اپ ڈیٹس دستیاب|تحديثات متاحة|جميع التطبيقات محدّثة/i,7000);
@@ -6981,6 +6992,79 @@ setInterval(function(){try{
 const _sxTRN=sysExtra;
 sysExtra=function(){const t=_sxTRN.apply(this,arguments);const L=trnAll();
   return t+' TRAINING: you have a "🎓 Train Mayra" section where he can show you a job once; you remember it by the buttons\' names, not places, so it works on any screen. Saved lessons: '+(L.length?L.slice(-12).map(x=>'"'+x.name+'"').join(', '):'none yet')+'. When his request matches a lesson, do it with train_mayra run. When he wants to teach you, call train_mayra start, stay quiet while he works, and call save when he says he is done.'};
+/* QUIET (2026-12-02, from his phone log): the 2.5 audio model sometimes writes its hidden thinking into the transcript
+   ("thought … The user wants … <ctrl95>ٹھیک ہے"), and after a long tool it can go silent: empty "Mayra:" turns while he
+   keeps talking. 1) The thinking part never reaches the chat or the memory, only the words after <ctrl..>.
+   2) If he spoke and her turn ends with no sound (and no tool is running), she gets one note to answer him; if she is
+   still silent after that, the connection is renewed (same conversation, resumed). */
+const QUIET={thk:false,buf:'',aud:false,tool:0,nudgeAt:0,youAt:0,heardAt:0,said:'',renewAt:0};
+function qtClean(t){t=String(t||'');const m=t.match(/<ctrl\d+>/g);if(m){t=t.slice(t.lastIndexOf(m[m.length-1])+m[m.length-1].length)}
+  return t.replace(/^\s*thought\b[\s\S]*$/i,'').replace(/<\/?ctrl\d*>?/g,'').trim()}
+const _capQT=cap;
+cap=function(role,text){
+  if(role==='Mayra'){let t=String(text||'');
+    if(!QUIET.thk&&(!cur||cur.role!=='Mayra')&&/^\s*thought\b/i.test(t)){QUIET.thk=true;QUIET.buf=''}
+    if(QUIET.thk){QUIET.buf+=t;const m=QUIET.buf.match(/<ctrl\d+>/);if(!m)return;
+      QUIET.thk=false;t=QUIET.buf.slice(QUIET.buf.indexOf(m[0])+m[0].length);QUIET.buf='';dbg('transcript: hidden thinking text left out');if(!t.trim())return}
+    t=t.replace(/<\/?ctrl\d*>?/g,'');if(!t)return;arguments[1]=t}
+  else if(role==='You'){QUIET.youAt=Date.now();QUIET.said=(QUIET.said+String(text||'')).slice(-300)}
+  return _capQT.apply(this,arguments)};
+const _playQT=play;
+play=function(){QUIET.aud=true;QUIET.heardAt=Date.now();return _playQT.apply(this,arguments)};
+const _runToolsQT=runTools;
+runTools=async function(){QUIET.tool++;try{return await _runToolsQT.apply(this,arguments)}finally{QUIET.tool--;QUIET.toolEnd=Date.now()}};
+function qtBusy(){try{return !live||(typeof AD!=='undefined'&&AD.paused)||VN.phase||VNT.active||!!window.__vnMicOff||(window.__vnActive&&window.__vnActive())||(typeof vnBusy==='function'?vnBusy():false)||GB.on||TRN.on||QUIET.tool>0||toolsBusy>0||Date.now()-(QUIET.toolEnd||0)<2500}catch(e){return true}}
+function qtNudge(why){const now=Date.now();
+  try{if(NOTEQ.lastSent&&now-NOTEQ.lastSent<60000&&!NOTEQ.off){NOTEQ.off=true;NOTEQ.q=[];
+    dbg('notes: she went silent '+Math.round((now-NOTEQ.lastSent)/1000)+'s after a hidden note — hidden notes paused until the app restarts')}}catch(e){}
+  if(QUIET.nudgeAt&&now-QUIET.nudgeAt<45000){
+    if(now-QUIET.renewAt>120000){QUIET.renewAt=now;QUIET.nudgeAt=0;dbg('silent: still no answer after a note — renewing the connection ('+why+')');try{softRenew('silent model')}catch(e){}}
+    return}
+  QUIET.nudgeAt=now;const said=QUIET.said.trim().slice(-160);
+  dbg('silent: he spoke but she did not answer ('+why+') — reminding her');
+  send({realtimeInput:{text:'[App note, not from the user: he is talking to you but you went silent and gave no answer'+(said?(' — his last words: «'+said+'»'):'')+'. Answer him now out loud, short and natural, in his language. Never write your thinking; only speak.]'}})}
+const _saveTurnQT=saveTurn;
+saveTurn=function(){
+  try{tm=qtClean(tm)}catch(e){}
+  try{if(capBr){dbg('transcript: an unclosed [ was reset');capBr=0}}catch(e){}
+  try{const spoke=String(tu||'').replace(/[\s.,!?؟۔]/g,'').length>=2,silent=!QUIET.aud&&!String(tm||'').trim();
+    if(silent&&(spoke||QUIET.nudgeAt)&&!qtBusy())qtNudge('empty turn');
+    else if(QUIET.aud)QUIET.nudgeAt=0;
+    if(spoke||QUIET.aud)QUIET.said=''}catch(e){}
+  QUIET.aud=false;QUIET.thk=false;QUIET.buf='';
+  return _saveTurnQT.apply(this,arguments)};
+// no turn came back at all: he spoke 10 s ago, nothing played since, nothing running
+setInterval(function(){try{const now=Date.now();
+  if(!QUIET.youAt||qtBusy()||document.hidden&&!live)return;
+  if(QUIET.heardAt>QUIET.youAt||now-QUIET.youAt<10000||now-QUIET.youAt>20000)return;
+  if(now-(window.lastTurnEnd||lastTurnEnd||0)<9000&&lastTurnEnd>QUIET.youAt)return;   // a turn ended (handled above)
+  QUIET.youAt=0;qtNudge('no reply')}catch(e){}},2000);
+const _sxQT=sysExtra;
+sysExtra=function(){return _sxQT.apply(this,arguments)+' Never write or speak your thinking or plans (no "thought", no "I will call…"): just answer in his language. For Play Store updates always call phone_more action=app_updates and say only what its result says; never claim the updates page is open if the result does not say so.'};
+/* NOTEQ (2026-12-02): hidden notes (clientContent, turnComplete:false) were sent at bad moments — while HE was still
+   speaking (night care, sulk, jealousy: they fire from his own words) and while SHE was speaking (repeat, salaam, crying
+   cue). Such a message interrupts her reply and tells the server to wait for more, so she went quiet and answered later.
+   Now every hidden note waits for a quiet gap: her turn has ended, he is not talking, no tool is running. */
+const NOTEQ={q:[],lastSent:0};
+const _sendNQ=send;
+send=function(o){
+  try{if(o&&o.clientContent&&o.clientContent.turnComplete===false&&live&&Date.now()-(connAt||0)>8000){
+    let off=false;try{off=localStorage.getItem(lnKey())==='1'}catch(e){}
+    if(off||NOTEQ.off)return;
+    NOTEQ.q.push({o:o,t:Date.now()});if(NOTEQ.q.length>3)NOTEQ.q.shift();return}}catch(e){}
+  return _sendNQ.apply(this,arguments)};
+setInterval(function(){try{
+  if(!NOTEQ.q.length)return;const now=Date.now();
+  NOTEQ.q=NOTEQ.q.filter(n=>now-n.t<90000);if(!NOTEQ.q.length)return;
+  if(!live||!ws||ws.readyState!==1||qtBusy())return;
+  const playing=ctx&&next>ctx.currentTime+0.05;if(playing)return;
+  if(now-(QUIET.youAt||0)<1800)return;                           // he is (still) talking
+  if(QUIET.youAt>(lastTurnEnd||0))return;                       // he spoke and her answer has not finished yet
+  if(now-(lastTurnEnd||0)<700)return;
+  const parts=[];NOTEQ.q.forEach(n=>{try{n.o.clientContent.turns.forEach(t=>(t.parts||[]).forEach(p=>parts.push(p)))}catch(e){}});NOTEQ.q=[];
+  if(!parts.length)return;NOTEQ.lastSent=now;
+  _sendNQ({clientContent:{turns:[{role:'user',parts:parts}],turnComplete:false}});
+  dbg('notes: '+parts.length+' hidden note(s) given in a quiet gap')}catch(e){}},500);
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){

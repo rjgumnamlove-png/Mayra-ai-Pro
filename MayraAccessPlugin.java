@@ -311,6 +311,89 @@ public class MayraAccessPlugin extends Plugin {
         call.resolve(o);
     }
 
+    // (2026-12-02) restored: these 9 were in the 11-22 build and got lost later — Mayra's eyes (uiMap), typing (uiKeyboard), taps by place, scroll, screenshot
+    @PluginMethod
+    public void uiMap(PluginCall call) {
+        org.json.JSONObject m = MayraAccessService.screenMap();
+        if (m == null) { call.reject("not enabled"); return; }
+        try { call.resolve(JSObject.fromJSONObject(m)); } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
+    @PluginMethod
+    public void uiTapAt(PluginCall call) {
+        JSObject o = new JSObject();
+        Double x = call.getDouble("x", 50.0), y = call.getDouble("y", 50.0);
+        o.put("ok", MayraAccessService.tapPercent(x == null ? 50f : x.floatValue(), y == null ? 50f : y.floatValue()));
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void uiKeyboard(PluginCall call) {
+        JSObject o = new JSObject();
+        String mode = call.getString("mode", "replace");
+        if ("read".equals(mode)) {
+            String t = MayraAccessService.imeRead();
+            o.put("ok", t != null);
+            if (t != null) o.put("text", t);
+        } else {
+            boolean ok = MayraAccessService.imeWrite(call.getString("text", ""), mode);
+            o.put("ok", ok);
+            String t = ok ? MayraAccessService.imeRead() : null;
+            if (t != null) o.put("text", t);
+        }
+        o.put("ready", MayraAccessService.imeReady());
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void uiScroll(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("ok", MayraAccessService.scroll(call.getString("dir", "down")));
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void uiSnap(final PluginCall call) {
+        MayraAccessService.snap(new MayraAccessService.SnapResult() {
+            @Override
+            public void done(String b64, String error) {
+                JSObject o = new JSObject();
+                o.put("ok", b64 != null);
+                if (b64 != null) o.put("data", b64);
+                if (error != null) o.put("error", error);
+                call.resolve(o);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void uiSubmit(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("ok", MayraAccessService.submit());
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void uiFill(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("ok", MayraAccessService.fillField(call.getString("label", ""), call.getString("text", "")));
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void uiEnter(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("ok", MayraAccessService.imeEnter());
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void uiDoubleTap(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("ok", MayraAccessService.doubleTap());
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void learnStart(PluginCall call) {
         MayraAccessService.learnStart();
