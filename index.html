@@ -727,7 +727,7 @@ const TOOLS=[{functionDeclarations:[
 {name:'clear_notes',description:'Delete all saved notes (only when the user clearly asks)'},
 {name:'phone_control',description:'Phone controls. action: torch_on, torch_off, volume (with level 0-100), or quick_settings (opens the quick settings panel so Wi-Fi, Bluetooth, Do Not Disturb, airplane mode etc. can be toggled with ui_read and ui_click)',parameters:{type:O,properties:{action:{type:S},level:{type:N}},required:['action']}},
 {name:'get_weather',description:'Get current weather. If city is omitted, use the device location',parameters:{type:O,properties:{city:{type:S,description:'City name in English'}}}},
-{name:'open_whatsapp',description:'Open a WhatsApp chat with a saved contact, optionally with a message that is typed and sent automatically. If no contact is given, just open the WhatsApp app',parameters:{type:O,properties:{contact:{type:S,description:'Saved contact name exactly as in the list'},number:{type:S,description:'Phone number if the user says digits'},message:{type:S}}}},
+{name:'open_whatsapp',description:'Open a WhatsApp chat with a saved contact, optionally with a message that is typed and sent automatically. If no contact is given, just open the WhatsApp app',parameters:{type:O,properties:{confirmed:{type:'BOOLEAN',description:'true only after he said yes by voice to sending it'},contact:{type:S,description:'Saved contact name exactly as in the list'},number:{type:S,description:'Phone number if the user says digits'},message:{type:S}}}},
 {name:'call_contact',description:'Call a saved contact or a phone number. mode is sim (normal phone call), whatsapp_voice or whatsapp_video. First ask which one and confirm the name or number with the user, then call this',parameters:{type:O,properties:{contact:{type:S,description:'Saved contact name exactly as in the list'},number:{type:S},sim:{type:N,description:'SIM slot 1 or 2'},mode:{type:S,description:'sim, dial (just open the dialer), whatsapp_voice or whatsapp_video'}}}},
 {name:'youtube',description:'Open YouTube, or search YouTube when a query is given',parameters:{type:O,properties:{query:{type:S}}}},{name:'open_google',description:'Open a Google search results page for a query',parameters:{type:O,properties:{query:{type:S}},required:['query']}},{name:'open_gallery',description:'Open the phone gallery picker for photos, videos, music (MP3) or files',parameters:{type:O,properties:{kind:{type:S,description:'photos, videos, music or files'}},required:['kind']}},{name:'set_alarm',description:'Set an alarm or reminder at a clock time (24h) or after some minutes',parameters:{type:O,properties:{hour:{type:N},minute:{type:N},in_minutes:{type:N},label:{type:S},repeat:{type:S,description:'daily or weekly to repeat; omit for one time'}}}},{name:'open_app',description:'Open ANY app on the phone by the name he says (any language): tiktok, instagram, snapchat, facebook, messenger, youtube, whatsapp, chrome, maps, dialer, or any other installed app (games, shopping, food, rides, editing, settings…). Never bank / payment / wallet apps. Optional query to search (TikTok, Facebook, YouTube) or username (Instagram)',parameters:{type:O,properties:{app:{type:S,description:'tiktok, instagram, snapchat, facebook, messenger, youtube, whatsapp, mxplayer, chrome, maps or dialer'},query:{type:S},username:{type:S}},required:['app']}},{name:'send_sms',description:'Send a normal SMS text message to a saved contact or number. Confirm the text with the user first. sim is 1 or 2',parameters:{type:O,properties:{contact:{type:S},number:{type:S},message:{type:S},sim:{type:N}},required:['message']}},{name:'open_maps',description:'Open Google Maps: search a place, or start navigation to it',parameters:{type:O,properties:{query:{type:S},navigate:{type:B}},required:['query']}},{name:'ui_read',description:'Read the visible texts and buttons on the phone screen (any app) so you can decide what to tap'},{name:'ui_click',description:'Tap a button or item on the phone screen by its visible text or description, for example Like, Comment, Post, Send, Updates, Status',parameters:{type:O,properties:{label:{type:S}},required:['label']}},{name:'ui_swipe',description:'Swipe on the phone screen. dir is left, right, up or down (for example next status or next video)',parameters:{type:O,properties:{dir:{type:S}},required:['dir']}},{name:'ui_type',description:'Type text into the text field that is currently focused on the phone screen (for example a comment)',parameters:{type:O,properties:{text:{type:S}},required:['text']}},{name:'ui_global',description:'Press a system button: back, home, recents, notifications, screenshot or lock (screen off)',parameters:{type:O,properties:{action:{type:S}},required:['action']}},{name:'generate_image',description:'Create a picture from a detailed English prompt and show it in the chat with a Save button',parameters:{type:O,properties:{prompt:{type:S,description:'Detailed English description of the picture'},use_last_image:{type:B,description:'true if the user wants a picture like the last image they showed or shared'}},required:['prompt']}}]}];
 function contacts(){const m=$('contacts').value.split('\n').map(l=>l.split('=')).filter(a=>a.length>=2&&a[0].trim()&&norm(a[1])).map(a=>({n:a[0].trim(),p:norm(a[1])}));return m.concat(phonebook())}
@@ -745,7 +745,7 @@ function find(name){const k=cplain(name);if(!k)return null;const c=contacts();
 function savedList(q){const c=contacts(),k=sk(q||'');return c.map(x=>({n:x.n,s:csc(k,x)})).sort((a,b)=>b.s-a.s).slice(0,200).map(x=>x.n)}
 async function openLink(label,url){const ok=await launch(url);if(!ok)err('کھل نہیں سکا: '+label);return ok}
 function confirmAct(msg){return new Promise(res=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#000a;display:flex;align-items:center;justify-content:center;padding:20px';const b=document.createElement('div');b.style.cssText='background:#1b1430;border:1px solid #51416e;border-radius:18px;padding:18px;max-width:360px;width:100%;color:#fff;text-align:center;font-size:16px;line-height:1.8';const p=document.createElement('div');p.style.whiteSpace='pre-line';p.textContent=msg;b.appendChild(p);d.appendChild(b);
-  const tm=setTimeout(()=>{d.remove();res(false)},30000);
+  const tm=setTimeout(()=>{d.remove();res(null)},30000);   // (2026-12-03) no tap = no answer, not "no"
   const mk=(t,c,v)=>{const x=document.createElement('button');x.textContent=t;x.style.cssText='margin:12px 6px 0;padding:10px 22px;border-radius:12px;border:0;font:inherit;color:#fff;background:'+c;x.onclick=()=>{clearTimeout(tm);d.remove();res(v)};b.appendChild(x)};
   mk('✅ ہاں','#16a34a',true);mk('❌ نہیں','#b91c1c',false);document.body.appendChild(d)})}
 async function tool(n,a){
@@ -755,7 +755,9 @@ async function tool(n,a){
     if(n==='send_sms')m='SMS بھیجیں؟\n'+(a.contact||a.number||'')+'\n'+(a.message||'');
     else if(n==='call_contact'&&a.mode!=='dial')m='کال کریں؟\n'+(a.contact||a.number||'');
     else if(n==='open_whatsapp'&&a.message)m='واٹس ایپ پر بھیجیں؟\n'+(a.contact||a.number||'')+'\n'+a.message;
-    if(m&&!(await confirmAct(m)))return{status:'cancelled',note:'The user declined on screen. Do not retry; tell the user it was cancelled.'}}
+    if(m&&a&&a.confirmed!==true){const ok=await confirmAct(m);
+      if(ok===null)return{status:'not answered',note:'The yes/no box on the screen got no tap. Ask him by voice in a few words if you should send it; if he says yes, call again with confirmed=true.'};
+      if(!ok)return{status:'cancelled',note:'He tapped No on the screen. Tell him it was cancelled.'}}}
   if((n==='open_whatsapp'||n==='call_contact'||n==='send_sms')&&NATIVE){await ensurePB(60000)}
   let r=await tool0(n,a);
   if((n==='open_whatsapp'||n==='call_contact'||n==='send_sms')&&NATIVE&&r&&r.error&&r.total_contacts!==undefined){let t=0;try{t=+localStorage.getItem('mayra_pb_t')||0}catch(e){}if(Date.now()-t>20000){const c=await importPB(true);if(c>0)r=await tool0(n,a)}}
@@ -4340,7 +4342,7 @@ const _onceT=tool;
 tool=async function(n,a){
   if(ONCE_TOOLS.test(n)){const k=n+'|'+JSON.stringify(a||{});
     if(ONCE.busy[k]){dbg(n+': same request already running, not repeated');const r=await ONCE.busy[k];return Object.assign({},r,{note:'This was the same request as one already running: it was done only once.'})}
-    const d=ONCE.done[k];if(d&&Date.now()-d.t<120000&&!(d.r&&d.r.error)&&!/cancel/.test(String(d.r&&d.r.status||''))){dbg(n+': same request done '+Math.round((Date.now()-d.t)/1000)+'s ago, not repeated');return{status:'already done '+Math.round((Date.now()-d.t)/1000)+' seconds ago, so it was NOT repeated',previous:d.r}}
+    const d=ONCE.done[k];if(d&&a&&a.message&&Date.now()-d.t<40000&&!(d.r&&d.r.error)&&/sent|Send pressed/i.test(String(d.r&&d.r.status||''))){   /* (2026-12-03) was 2 min and also for only opening a chat */dbg(n+': same request done '+Math.round((Date.now()-d.t)/1000)+'s ago, not repeated');return{status:'already done '+Math.round((Date.now()-d.t)/1000)+' seconds ago, so it was NOT repeated',previous:d.r}}
     const p=_onceT.apply(this,arguments);ONCE.busy[k]=p;let r;try{r=await p}finally{delete ONCE.busy[k]}
     ONCE.done[k]={t:Date.now(),r:r};
     if(n==='open_whatsapp'&&r&&/Send pressed|sent/i.test(String(r.status||''))&&a&&a.message)ONCE.sentText={t:Date.now(),text:String(a.message)};
@@ -4709,7 +4711,8 @@ function prLast(){try{return +localStorage.getItem('mayra_praise_at')||0}catch(e
 const _toolPraise=tool;
 tool=async function(n,a){
   try{
-    if(PRAISE_TOOLS.test(n)&&live&&$('mode').value==='gf'&&!(window.TS&&TS.on)){
+    const waish=/whatsapp|واٹس|وٹس|dialer|phone|messag|sms|call|کال|میسج|وائس|voice/i.test(JSON.stringify(a||{})+' '+String((typeof QW!=='undefined'&&QW.userText)||''));   // (2026-12-03) never delays WhatsApp, calls or messages
+    if(PRAISE_TOOLS.test(n)&&!waish&&live&&$('mode').value==='gf'&&!(window.TS&&TS.on)){
       const now=Date.now();
       if(PR.open&&now<PR.open)return _toolPraise.apply(this,arguments);   // he praised her, or insisted: do it now
       const said=String((typeof QW!=='undefined'&&QW.userText)||'');
@@ -5876,13 +5879,13 @@ tool=async function(n,a){
   if(!j||!(j.hook||j.roman)){   // (2026-12-03) one more, simpler try before giving up
     try{const t2=await Promise.race([gemText('Song: "'+q+'"'+(a.artist?(' ('+a.artist+')'):'')+'. Which song is this (it may be misspelled or in Roman Urdu/Hindi)? Reply ONLY JSON: {"title":"","artist":"","mood":"","tempo":"slow|medium|fast","hook":"its famous first line only, in its own script","roman":"same line in Roman","melody":"how the tune moves"}',false),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),12000))]);
       const m2=String(t2||'').match(/\{[\s\S]*\}/);if(m2)j=JSON.parse(m2[0])}catch(e){}}
-  if(j&&j.title&&!(j.hook||j.roman)&&j.melody)return{found:true,title:j.title,artist:j.artist||'',melody:j.melody,tempo:j.tempo||'',words:'',instruction:'You know the tune but not the words: hum / la-la this exact tune in your voice. NEVER make up words of your own for his song.'};
-  if(!j||!(j.hook||j.roman))return{found:false,message:'Could not find this song quietly. Tell him sweetly in your own words. Sing only real lines of THIS song that you truly remember, or hum its tune — never make up words of your own for it. '};
+  if(j&&j.title&&!(j.hook||j.roman)&&j.melody)return{found:true,title:j.title,artist:j.artist||'',melody:j.melody,tempo:j.tempo||'',words:'',instruction:'You have the tune but not the lines: sing the song\'s title words in its tune, sweetly, two or three times like a refrain — no "la la", no "hmm". Never made-up lines. Then sweetly offer another song you know well.'};
+  if(!j||!(j.hook||j.roman))return{found:false,message:'Could not find this song quietly. Tell him sweetly in your own words. Sing the real lines of THIS song you truly remember, sweetly, in its tune — never made-up words, and no la-la / hmm filling; if you remember none, sweetly offer another song you know well. '};
   return{found:true,title:j.title,artist:j.artist,mood:j.mood,tempo:j.tempo,melody:j.melody,hook:j.hook,roman:j.roman,
-    message:'Now SING it yourself in your own voice — a real tune, not reading: start with a soft hum, follow the melody notes above (rise and fall, hold the long notes, keep the rhythm/tempo), sing only these few lines with feeling, then hum the tune a little to finish. No announcement like "I will now sing"; just sing, then ask in your own words if he liked it or wants another.'}};
+    message:'Now SING it yourself in your own voice — a real tune, not reading: start with a soft hum, follow the melody notes above (rise and fall, hold the long notes, keep the rhythm/tempo), sing only these lines with feeling, sweetly, like a girl singing to someone she loves — no la-la, no hmm. No announcement like "I will now sing"; just sing, then ask in your own words if he liked it or wants another.'}};
 const _sxSING=sysExtra;
 sysExtra=function(){const t=_sxSING.apply(this,arguments);if($('mode').value==='te')return t;
-  return t+' SINGING: when he asks you to sing (gana sunao, gungunao, apni awaz mein suna, "ye wala song sunao") you sing it yourself with your own voice — never open YouTube, Chrome or any app for that, and nothing appears on his screen (only if he says "chalao / play / laga do" do you play the original). Real singing, not reciting: a soft hum to begin, a melody that rises and falls, stretched vowels on long notes, gentle rhythm, breath between lines, sweet and expressive. If you are not sure of the words or tune, first say one tiny natural line (like you are remembering) and call song_lookup; it works silently. Sing a short part (the hook or a few lines), then hum the tune, then ask if he wants more. You may also make up your own little song for him, in tune. A song request is never a reason for jealousy.'};
+  return t+' SINGING: when he asks you to sing (gana sunao, gungunao, apni awaz mein suna, "ye wala song sunao") you sing it yourself with your own voice — never open YouTube, Chrome or any app for that, and nothing appears on his screen (only if he says "chalao / play / laga do" do you play the original). Real singing, not reciting: a soft hum to begin, a melody that rises and falls, stretched vowels on long notes, gentle rhythm, breath between lines, sweet and expressive. If you are not sure of the words or tune, first say one tiny natural line (like you are remembering) and call song_lookup; it works silently. Sing a short part (the hook or a few lines) with the real words, sweetly — no "la la" / "hmm" in place of words — then ask if he wants more. Make up your own little song only when he asks for one of yours, never in place of a song he named. A song request is never a reason for jealousy.'};
 /* NT: call & message alerts. The Android listener (MayraNotifyService) speaks by itself when Mayra is not in a live talk;
    during a live talk it hands the event here and Mayra says it in her own words, then acts on his answer. */
 const NT={K:'mayra_nt',last:null,h:null,liveSent:null};
@@ -6124,7 +6127,7 @@ async function recConsentTap(stopAt){
 }
 /* FEAT: Mayra knows every feature of her app. The short list rides in her instructions; details come from the About page (always in step with it) through app_features. */
 const FEAT_EXTRA=[
- ['🎵 Singing','Switch in the side menu (on by default). He says "sing …" with a song name; song_lookup quietly finds it; you sing its famous lines in your own voice and tune, then one sweet line. If he asks for more, sing them once more and hum the tune. Never your own made-up words for his song.'],
+ ['🎵 Singing','Switch in the side menu (on by default). He says "sing …" with a song name; song_lookup quietly finds it; you sing its famous lines in your own voice and tune, then one sweet line. If he asks for more, sing the famous lines again with more feeling and offer another song. Never made-up words, never la-la / hmm instead of words.'],
  ['🎓 Train Mayra','Free for everyone, in the side menu. He taps Start, does a job once with his own fingers in any app (like a video, react ❤️ on a Facebook story, comment, share), comes back and taps Save (or says it by voice). She remembers the buttons by their names, not places, so it works on any screen; next time he asks, she does it herself (train_mayra run). Nothing is filmed or saved to the gallery; bank and payment apps are never learned. She keeps a note of jobs she failed at and may sweetly ask him to teach her those at a quiet moment.'],
  ['🎙️ WhatsApp Voice Note','She sends WhatsApp voice notes in her own live voice to any contact ("[name] ko voice kar do ke…"). Locked add-on: PKR 3,000 one time (EasyPaisa/JazzCash to 0332 6984171, Muhammad Bilal), key from the developer on WhatsApp; the same key also unlocks Mayra replies for me and Game Buddy.'],
  ['⏺️ Recording','"Recording start karo" / "band karo": screen video with both voices saved in the gallery (Movies/Mayra). Works from inside any app or game, no need to come back to Mayra.'],
@@ -6475,7 +6478,7 @@ async function vnRecordPrepared(t,who){
   if(!arm||!arm.ok)return finish({error:'WhatsApp\'s mic button could not be pressed, so nothing was sent',message:'Tell him in one short line it did not go and offer to try again.'});
   dbg('voice note: mic pressed'+(VN.locked?' and locked':'')+', playing the prepared voice');
   await zz(400);
-  await vnPlayPcm(t);
+  try{await vnPlayPcm(t)}catch(e){dbg('voice note: playing the prepared voice failed: '+e)}
   let sent=false;
   try{
     if(VN.locked){sent=await vnSendLocked(MA);if(!sent)await vnDeleteLocked(MA)}
@@ -6618,8 +6621,11 @@ tool=async function(n,a){
     const acc=String(a.account||heSaidAccount()||'normal');const pkg=/bus/i.test(acc)?WA.B:WA.N;
     const got=await waSearchOpen(MA,pkg,nm);return got?{ok:true,status:'chat with "'+got+'" is open',account:/bus/i.test(acc)?'business':'normal'}:{error:'no chat called "'+nm+'" was found in WhatsApp search, so nothing was opened'}}
   const msg=String(a.message||'').trim();if(!msg)return{status:'ask_user',message:'Ask him in a few words what to send.'};
-  const w=await waOnScreen(MA);
-  if(!w.isWA||!w.chat)return{error:'no WhatsApp chat is open on the screen right now',message:'Tell him; ask him to open the chat, or name the person so you can open it.'};
+  let w=await waOnScreen(MA);
+  if((!w.isWA||!w.chat)&&String(a.name||'').trim()){   // (2026-12-03) he named the person: open the chat ourselves
+    const acc=String(a.account||heSaidAccount()||'normal');const got=await waSearchOpen(MA,/bus/i.test(acc)?WA.B:WA.N,String(a.name).trim());
+    if(got){dbg('whatsapp: opened "'+got+'" by search for '+act);await zz(500);w=await waOnScreen(MA)}}
+  if(!w.isWA||!w.chat)return{error:'no WhatsApp chat is open on the screen right now'+(a.name?(' and "'+a.name+'" was not found in WhatsApp search'):''),message:'Tell him; ask him to open the chat, or say the name as it is saved so you can open it.'};
   if(act==='send_voice'){
     if(!vnUnlocked()&&!(trLeft('voice')>0))return trLocked('voice');
     if(VN.phase||VNT.active)return{status:'busy',message:'A voice note is being sent right now. Wait.'};
@@ -7037,6 +7043,7 @@ const _runToolsQT=runTools;
 runTools=async function(){QUIET.tool++;try{return await _runToolsQT.apply(this,arguments)}finally{QUIET.tool--;QUIET.toolEnd=Date.now()}};
 function qtBusy(){try{return !live||(typeof AD!=='undefined'&&AD.paused)||VN.phase||VNT.active||!!window.__vnMicOff||(window.__vnActive&&window.__vnActive())||(typeof vnBusy==='function'?vnBusy():false)||GB.on||TRN.on||QUIET.tool>0||toolsBusy>0||Date.now()-(QUIET.toolEnd||0)<2500}catch(e){return true}}
 function qtNudge(why){const now=Date.now();
+  try{if(typeof QW!=='undefined'&&now-(QW.lastNudge||0)<12000)return}catch(e){}   // the older reminder just did it
   try{if(NOTEQ.lastSent&&now-NOTEQ.lastSent<60000&&!NOTEQ.off){NOTEQ.off=true;NOTEQ.q=[];
     dbg('notes: she went silent '+Math.round((now-NOTEQ.lastSent)/1000)+'s after a hidden note — hidden notes paused until the app restarts')}}catch(e){}
   if(QUIET.nudgeAt&&now-QUIET.nudgeAt<45000){
@@ -7109,21 +7116,27 @@ tool=async function(n,a){
   if(n==='song_lookup'){
     if(!sngOn())return{off:true,message:'Singing is switched off in the side menu (🎵 Singing). Tell him sweetly; he can switch it on there.'};
     a=a||{};
-    // "aage bhi sunao": the NEXT part of the same song — its tune, hummed (no repeat of the first lines)
-    if(a.part==='next'&&SNG.last){SNG.part=(SNG.part||1)+1;const q=SNG.last;let j=null;
-      try{const t=await Promise.race([gemText('Song: "'+q.title+'"'+(q.artist?(' by '+q.artist):'')+'. Describe ONLY the melody (no lyrics, no words of the song) of musical part number '+SNG.part+' of the song, counting the famous opening/hook as part 1 (verse, chorus, interlude…). Reply ONLY JSON: {"part":"what part it is, e.g. first verse / chorus / interlude","melody":"how this part\'s tune moves: rises, falls, long notes, rhythm, about how many lines","tempo":"slow|medium|fast","is_last":false}',false),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),15000))]);
-        const m=String(t||'').match(/\{[\s\S]*\}/);if(m)j=JSON.parse(m[0])}catch(e){}
-      dbg('singing: next part '+SNG.part+' of "'+q.title+'"'+(j?'':' (tune not found)'));
-      return{found:true,title:q.title,part:SNG.part,section:j&&j.part||'next part',melody:j&&j.melody||q.melody||'',tempo:j&&j.tempo||q.tempo||'',is_last:!!(j&&j.is_last),
-        message:'Now HUM / la-la the NEXT part of this song ('+(j&&j.part||'the next part')+') in your own voice, following this melody — a new part, do not repeat the lines you already sang and do not sing made-up words. Then one short sweet line; if he wants more again, call song_lookup with part=next again.'}}
+    // (2026-12-03) "aage sunao": sing the famous part again with more feeling (the chorus comes back in every song) — no la-la, no humming of instrumental parts
+    if(a.part==='next'&&SNG.last&&SNG.last.hook){SNG.more=(SNG.more||0)+1;
+      return{found:true,title:SNG.last.title,hook:SNG.last.hook,roman:SNG.last.roman,melody:SNG.last.melody,tempo:SNG.last.tempo,
+        message:'SING these same famous lines again as the chorus — now with more feeling, a little softer or more playful, like a girl singing sweetly to the one she loves. Real singing with the words, in the tune. NO "la la", NO "hmm", no humming instead of words. Then in one short sweet line say this is the part you love most / know by heart, and offer to sing another song for him.'}}
     SNG.part=1;
     const r=await _toolSNG.apply(this,arguments);
-    try{if(r&&r.found)SNG.last={title:r.title||a.song,artist:r.artist||a.artist||'',melody:r.melody||'',tempo:r.tempo||''}}catch(e){}
-    try{if(r&&r.found&&(r.hook||r.roman))r.message='SING these lines now in your own voice, in this song\'s real tune and rhythm (hold the long notes, rise and fall like the song), with feeling — only these real lines, never words of your own. No announcement before. Then one short sweet line in your own words (e.g. that this much is enough for now). If he asks for more (aage sunao / aur sunao), call song_lookup again with part="next" and hum the next part — never repeat these same lines.'}catch(e){}
+    try{if(r&&r.found)SNG.last={title:r.title||a.song,artist:r.artist||a.artist||'',melody:r.melody||'',tempo:r.tempo||'',hook:r.hook||'',roman:r.roman||''};SNG.more=0}catch(e){}
+    try{if(r&&r.found&&(r.hook||r.roman))r.message='SING these lines now, like a girl singing sweetly in her own lovely voice — real singing with the words, in this song\'s tune and rhythm (hold the long notes, rise and fall like the song), with feeling. Sing the words themselves: NO "la la", NO "hmm", no humming in place of words, no talk in between, no announcement before. Then one short sweet line in your own words. If he asks for more, call song_lookup again with part="next".';else if(r&&r.found&&r.melody&&!r.hook)r.instruction='You have the tune but not the lines: sing the song\'s title words in its tune, sweetly, two or three times like a refrain — no "la la". Then sweetly offer another song you know well.'}catch(e){}
     return r}
   return _toolSNG.apply(this,arguments)};
 const _sxSNG=sysExtra;
-sysExtra=function(){return _sxSNG.apply(this,arguments)+(sngOn()?' SINGING: when he asks you to sing a named song, call song_lookup first and sing only real lines of that song in its tune — never invent lyrics for it; without the words, hum its tune.':' SINGING is switched off in the side menu: if he asks you to sing, tell him sweetly he can switch on 🎵 Singing there.')};
+sysExtra=function(){return _sxSNG.apply(this,arguments)+(sngOn()?' SINGING: when he asks you to sing a named song, call song_lookup first and SING its real lines sweetly in its tune, like a girl singing to someone she loves — never invented lyrics, never "la la" / "hmm" instead of words.':' SINGING is switched off in the side menu: if he asks you to sing, tell him sweetly he can switch on 🎵 Singing there.')};
+/* AUDIT (2026-12-03): no switch that mutes her or blocks his request can stay stuck */
+setInterval(function(){try{const now=Date.now();
+  // a voice note that is somehow still "busy" after 90 s is ended honestly, and her voice comes back
+  if(VN.phase||VNT.active){if(!VN.busySince)VN.busySince=now;
+    if(now-VN.busySince>90000){dbg('voice note: still busy after 90 s ('+(VN.phase||'tts')+') — ended so Mayra can talk again');VN.busySince=0;
+      VNT.active=false;if(VN.phase)vnEnd(false,'it took too long');else{VN.locked=false;try{vnMicRestore()}catch(e){}}}}
+  else VN.busySince=0}catch(e){}},2000);
+const _cleanupAUD=cleanup;
+cleanup=function(){try{VNT.active=false;VN.busySince=0}catch(e){}return _cleanupAUD.apply(this,arguments)};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
