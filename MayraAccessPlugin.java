@@ -7,6 +7,12 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.ContactsContract;
 import android.provider.Settings;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.media.audiofx.AcousticEchoCanceler;
+import android.os.Build;
+import android.util.Base64;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -392,6 +398,78 @@ public class MayraAccessPlugin extends Plugin {
         JSObject o = new JSObject();
         o.put("ok", MayraAccessService.doubleTap());
         call.resolve(o);
+    }
+
+    // ===== (2026-12-03) Game Buddy mic: listen with the VOICE_RECOGNITION source from the app that owns Mayra's
+    // accessibility service. Android's compatibility rules (CDD 5.4.5) let an accessibility service capture this way
+    // at the same time as another app — even one using a private VOICE_COMMUNICATION mic like PUBG voice chat.
+    // And it never takes the mic away from PUBG. Each 40 ms of 16 kHz PCM goes to the page as an "a11yMic" event;
+    // "silent" tells the page when Android is giving us only silence (this phone does not share).
+    private volatile AudioRecord micRec;
+    private volatile Thread micThread;
+    private volatile boolean micOn = false;
+    private volatile long micFrames = 0, micZero = 0;
+    private AcousticEchoCanceler micAec;
+
+    @PluginMethod
+    public void a11yMicStart(PluginCall call) {
+        JSObject o = new JSObject();
+        if (micOn) { o.put("ok", true); o.put("already", true); call.resolve(o); return; }
+        try {
+            final int rate = 16000;
+            int min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            AudioRecord r;
+            if (Build.VERSION.SDK_INT >= 30) {
+                r = new AudioRecord.Builder()
+                        .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+                        .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_IN_MONO).setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                        .setBufferSizeInBytes(Math.max(min, rate))
+                        .setPrivacySensitive(false)   // shareable: we must never take the mic from PUBG
+                        .build();
+            } else {
+                r = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, rate));
+            }
+            if (r.getState() != AudioRecord.STATE_INITIALIZED) { r.release(); o.put("ok", false); o.put("error", "mic could not start"); call.resolve(o); return; }
+            boolean aec = false;
+            try { if (AcousticEchoCanceler.isAvailable()) { micAec = AcousticEchoCanceler.create(r.getAudioSessionId()); if (micAec != null) { micAec.setEnabled(true); aec = true; } } } catch (Exception ignored) {}
+            r.startRecording();
+            micRec = r; micOn = true; micFrames = 0; micZero = 0;
+            micThread = new Thread(new Runnable() { public void run() {
+                short[] buf = new short[640];   // 40 ms
+                byte[] bytes = new byte[1280];
+                while (micOn && micRec != null) {
+                    int n;
+                    try { n = micRec.read(buf, 0, buf.length); } catch (Exception e) { break; }
+                    if (n <= 0) continue;
+                    long sum = 0; int peak = 0;
+                    for (int i = 0; i < n; i++) { int v = buf[i]; bytes[2 * i] = (byte) (v & 0xff); bytes[2 * i + 1] = (byte) ((v >> 8) & 0xff); int a = Math.abs(v); sum += a; if (a > peak) peak = a; }
+                    micFrames++;
+                    if (peak == 0) micZero++; else micZero = 0;   // Android gives exact zeros when it silences an app
+                    JSObject e = new JSObject();
+                    e.put("d", Base64.encodeToString(bytes, 0, n * 2, Base64.NO_WRAP));
+                    e.put("silent", micZero > 25);               // ~1 s of pure zeros
+                    notifyListeners("a11yMic", e);
+                }
+            }}, "MayraA11yMic");
+            micThread.start();
+            o.put("ok", true); o.put("aec", aec); o.put("source", "VOICE_RECOGNITION");
+        } catch (SecurityException se) { o.put("ok", false); o.put("error", "microphone permission"); }
+        catch (Exception ex) { o.put("ok", false); o.put("error", String.valueOf(ex.getMessage())); }
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void a11yMicStop(PluginCall call) {
+        micOn = false;
+        try { if (micRec != null) { micRec.stop(); micRec.release(); } } catch (Exception ignored) {}
+        try { if (micAec != null) micAec.release(); } catch (Exception ignored) {}
+        micRec = null; micAec = null;
+        JSObject o = new JSObject(); o.put("ok", true); call.resolve(o);
+    }
+
+    @PluginMethod
+    public void a11yMicState(PluginCall call) {
+        JSObject o = new JSObject(); o.put("on", micOn); o.put("frames", micFrames); o.put("silent", micZero > 25); call.resolve(o);
     }
 
     @PluginMethod
