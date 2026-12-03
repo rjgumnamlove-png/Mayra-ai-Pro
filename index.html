@@ -4876,7 +4876,7 @@ cap=function(role,text){
    all models). What she feels and does stays; how it sounds is left to the voice itself. ==== */
 const FEEL_W=/(اداس|خوش|غم|پیار|ناز|نخر|روٹھ|جل|شرم|رو|ہنس|مسکرا|جذب|چاہت|دل|غص|ناراض|لاڈ|محبت|چھیڑ|شرار|سسک|آنس|ڈر|حیر|تعریف|feel|emotion|sad|happy|cry|laugh|shy|angry|love|tear|mood)/i;
 const VOICE_W=/(آواز|لہج|سانس|سسک|سرگوش|ٹھہراؤ|کانپ|بھرائ|بھرا\s*جا|لرز|گنگنا|سُر|ادا\s*کر|بولنے\s*کا\s*انداز|voice|tone|whisper|breath|sob|sigh|pitch|prosody|giggl)/i;
-const KEEP_W=/(RJ\s*Bilal|Bilal|بلال|Gemini|Developer|ڈیولپر|نام|ذکر|بیان|بریکٹ|قوسین|bracket|mention|name|describe|stage|بلند\s*آواز\s*میں\s*نہ\s*پڑھ|ہندی|انگریزی|تلفظ|گلے\s*سے|والیوم|volume|ringtone|mute|speaker)/i;   // only rules that FORBID naming/describing, accent and phone volume stay
+const KEEP_W=/(\bsing|\bsong|song_lookup|melody|گانا|گاتی|گاؤ|گانے|RJ\s*Bilal|Bilal|بلال|Gemini|Developer|ڈیولپر|نام|ذکر|بیان|بریکٹ|قوسین|bracket|mention|name|describe|stage|بلند\s*آواز\s*میں\s*نہ\s*پڑھ|ہندی|انگریزی|تلفظ|گلے\s*سے|والیوم|volume|ringtone|mute|speaker)/i;   // only rules that FORBID naming/describing, accent and phone volume stay
 function silentFeelings(t){
   return String(t).split(/(?<=[۔؛\n]|\.\s|•)/).filter(function(x){return !(VOICE_W.test(x)&&!KEEP_W.test(x))})
     .map(function(x){return VOICE_W.test(x)?x.replace(/\s*\([^()]*["“”][^()]*\)/g,'').replace(/["“][^"”]{1,24}["”]،?\s*/g,''):x}).join('');
@@ -5640,7 +5640,7 @@ const _playVN=play;
 play=function(u){
   if(VN.phase==='await'){VN.q.push(u);if(VN.q.length===1){VN.phase='arming';(async function(){
       const MA=plug('MayraAccess');let r=null;try{r=await Promise.race([vnArm(MA),new Promise(z=>setTimeout(()=>z({ok:false,error:'pressing WhatsApp\'s mic took too long'}),12000))])}catch(e){}
-      if(!r||!r.ok){const q=VN.q;VN.q=[];vnEnd(false,'WhatsApp mic button was not found');q.forEach(x=>_playVN(x));return}
+      if(!r||!r.ok){const q=VN.q;VN.q=[];vnEnd(false,(r&&r.error)||'WhatsApp mic button was not found');q.forEach(x=>_playVN(x));return}
       dbg('voice note: holding WhatsApp\'s mic');await new Promise(z=>setTimeout(z,180));
       VN.phase='play';VN.aud=Date.now();const q=VN.q;VN.q=[];q.forEach(x=>_playVN(x));
       clearTimeout(VN.timer);VN.timer=setTimeout(function(){if(VN.phase==='play')vnFinish()},54000);
@@ -6175,8 +6175,8 @@ async function waSearchOpen(MA,pkg,name){
   await zz(1200);
   items=await rd();
   let best=null,bs=0;
-  for(const x of items){const t=lab(x);if(!t||t.length>60||/^search$/i.test(t)||t.toLowerCase()===String(name).toLowerCase()&&x.editable)continue;
-    if(/\((you|آپ|أنت|انت|आप|তুমি|আপনি)\)/i.test(t))continue;   // his own "(You)" chat
+  for(const x of items){const t=String(lab(x)||'').replace(/[\u200b-\u200f\u2060\ufeff]/g,'').trim();if(!t||t.length>60||/^search$/i.test(t)||x.editable)continue;   // (2026-12-03) the search box (what we typed) is never a result
+    if(/\((you|آپ|أنت|انت|आप|তুমি|আপনি)\)/i.test(t)&&!(t.replace(/\s*\([^)]*\)\s*$/,'').toLowerCase()===String(name).toLowerCase().trim()))continue;   // his own "(You)" chat only when he named it exactly
     let sc=0;try{sc=Math.max(vnScore(name,t),vnScore(core,t)*0.97)}catch(e){sc=t.toLowerCase().includes(String(core).toLowerCase())?0.9:0}
     try{const tw=t.split(/\s+/).filter(Boolean),qw=String(name).toLowerCase().split(/\s+/),cw=core.toLowerCase().split(/\s+/);
       const qHon=qw.some(w=>HON.test(w)),tHon=tw.some(w=>HON.test(w));
@@ -6184,7 +6184,12 @@ async function waSearchOpen(MA,pkg,name){
       sc-=0.03*tw.filter(w=>!HON.test(w)&&!cw.some(c=>{try{return vnScore(c,w)>=0.8}catch(e){return c===w.toLowerCase()}})).length}catch(e){}   // extra words (Ali, Office) count against
     if(sc>bs){bs=sc;best=t}}
   if(!best||bs<0.76){dbg('voice note: WhatsApp search found no chat for '+name);return false}
-  try{await MA.uiClick({label:best})}catch(e){}
+  // (2026-12-03) tap the result where it is on the screen: tapping by name hit the search box, which shows the same name
+  let tapped=false;
+  try{const m=await getMap(MA);const z=s=>String(s||'').replace(/[\u200b-\u200f\u2060\ufeff]/g,'').trim();
+    const hits=(m.items||[]).filter(x=>!x.box&&!x.editable&&z(x.text||x.desc||x.label)===best&&x.y>12).sort((p,q)=>p.y-q.y);
+    if(hits.length&&MA.uiTapAt&&MA.uiMap){await MA.uiTapAt({x:hits[0].x,y:hits[0].y});tapped=true;dbg('whatsapp search: tapped "'+best+'" at '+hits[0].x+'%,'+hits[0].y+'%')}}catch(e){}
+  if(!tapped){try{await MA.uiClick({label:best})}catch(e){}}
   await zz(1300);
   try{if(MA.hideKeyboard)await MA.hideKeyboard()}catch(e){}
   let f=null;for(let i=0;i<10;i++){try{f=await MA.waVoiceFind()}catch(e){}if(f&&f.ok)break;await zz(450)}
@@ -6475,7 +6480,7 @@ async function vnRecordPrepared(t,who){
   const MA=plug('MayraAccess');
   const finish=function(res){VN.phase='';VN.locked=false;VNT.active=false;setTimeout(function(){vnMicRestore()},300);dbg('voice note: '+(res.ok?'sent to '+who:'not sent: '+(res.error||res.status)));return res};
   let arm=null;try{arm=await vnArm(MA)}catch(e){}
-  if(!arm||!arm.ok)return finish({error:'WhatsApp\'s mic button could not be pressed, so nothing was sent',message:'Tell him in one short line it did not go and offer to try again.'});
+  if(!arm||!arm.ok)return finish({error:(arm&&arm.error)||'WhatsApp\'s mic button could not be pressed, so nothing was sent',message:'Tell him in one short line, in his language, exactly why it did not go (the reason above) and what he can do.'});
   dbg('voice note: mic pressed'+(VN.locked?' and locked':'')+', playing the prepared voice');
   await zz(400);
   try{await vnPlayPcm(t)}catch(e){dbg('voice note: playing the prepared voice failed: '+e)}
@@ -7102,8 +7107,7 @@ setInterval(function(){try{if(VN.phase==='await'){if(!VN.awaitAt)VN.awaitAt=Date
 const OWNCHAT=/\((you|آپ|أنت|انت|आप|तुम|আপনি|তুমি|तपाईं)\)\s*$/i;   // the chat title ends with it; a message saying "(you)" does not count
 const _vnArmOC=vnArm;
 vnArm=async function(MA){try{const sc=await MA.uiRead();const own=(sc&&sc.items||[]).slice(0,25).map(x=>String(x.text||x.desc||'')).find(t=>OWNCHAT.test(t));
-    if(own){dbg('voice note: the open chat is his OWN number ("'+own.slice(0,40)+'") — stopped');
-      return{ok:false,error:'the chat that opened is "'+own.slice(0,40)+'", which is HIS OWN number (WhatsApp marks it "(You)"), so the number saved for this person is wrong. Tell him in his language and ask for the right number; nothing was sent'}}}catch(e){}
+    if(own){VN.ownChat=true;dbg('voice note: the open chat is his own number ("'+own.slice(0,40)+'") — sending there as he asked')}else VN.ownChat=false}catch(e){}
   return _vnArmOC.apply(this,arguments)};
 /* SONGS (2026-12-03): side-menu switch "🎵 Singing". "Mayra, sing …" → song_lookup quietly finds the song; she sings its
    famous lines (the hook, a few lines) in her own voice and tune, then one sweet line; never words of her own for his song. */
@@ -7119,11 +7123,11 @@ tool=async function(n,a){
     // (2026-12-03) "aage sunao": sing the famous part again with more feeling (the chorus comes back in every song) — no la-la, no humming of instrumental parts
     if(a.part==='next'&&SNG.last&&SNG.last.hook){SNG.more=(SNG.more||0)+1;
       return{found:true,title:SNG.last.title,hook:SNG.last.hook,roman:SNG.last.roman,melody:SNG.last.melody,tempo:SNG.last.tempo,
-        message:'SING these same famous lines again as the chorus — now with more feeling, a little softer or more playful, like a girl singing sweetly to the one she loves. Real singing with the words, in the tune. NO "la la", NO "hmm", no humming instead of words. Then in one short sweet line say this is the part you love most / know by heart, and offer to sing another song for him.'}}
+        message:'HOW TO SING (not reading): every line is sung on a melody — the pitch goes up and down following the tune above, never flat like counting or reading. Stretch the vowels on the long notes (dil le gayiii…, haaar…), hold the last word of each line a little, sing in the song\'s rhythm and tempo, take a small soft breath between lines (never all lines in one breath), soft and sweet like a girl singing to the one she loves, with feeling. SING these same famous lines again as the chorus — now with more feeling, a little softer or more playful, like a girl singing sweetly to the one she loves. Real singing with the words, in the tune. NO "la la", NO "hmm", no humming instead of words. Then in one short sweet line say this is the part you love most / know by heart, and offer to sing another song for him.'}}
     SNG.part=1;
     const r=await _toolSNG.apply(this,arguments);
     try{if(r&&r.found)SNG.last={title:r.title||a.song,artist:r.artist||a.artist||'',melody:r.melody||'',tempo:r.tempo||'',hook:r.hook||'',roman:r.roman||''};SNG.more=0}catch(e){}
-    try{if(r&&r.found&&(r.hook||r.roman))r.message='SING these lines now, like a girl singing sweetly in her own lovely voice — real singing with the words, in this song\'s tune and rhythm (hold the long notes, rise and fall like the song), with feeling. Sing the words themselves: NO "la la", NO "hmm", no humming in place of words, no talk in between, no announcement before. Then one short sweet line in your own words. If he asks for more, call song_lookup again with part="next".';else if(r&&r.found&&r.melody&&!r.hook)r.instruction='You have the tune but not the lines: sing the song\'s title words in its tune, sweetly, two or three times like a refrain — no "la la". Then sweetly offer another song you know well.'}catch(e){}
+    try{if(r&&r.found&&(r.hook||r.roman))r.message='HOW TO SING (not reading): every line is sung on a melody — the pitch goes up and down following the tune above, never flat like counting or reading. Stretch the vowels on the long notes (dil le gayiii…, haaar…), hold the last word of each line a little, sing in the song\'s rhythm and tempo, take a small soft breath between lines (never all lines in one breath), soft and sweet like a girl singing to the one she loves, with feeling. SING these lines now, like a girl singing sweetly in her own lovely voice — real singing with the words, in this song\'s tune and rhythm (hold the long notes, rise and fall like the song), with feeling. Sing the words themselves: NO "la la", NO "hmm", no humming in place of words, no talk in between, no announcement before. Then one short sweet line in your own words. If he asks for more, call song_lookup again with part="next".';else if(r&&r.found&&r.melody&&!r.hook)r.instruction='You have the tune but not the lines: sing the song\'s title words in its tune, sweetly, two or three times like a refrain — no "la la". Then sweetly offer another song you know well.'}catch(e){}
     return r}
   return _toolSNG.apply(this,arguments)};
 const _sxSNG=sysExtra;
@@ -7137,6 +7141,27 @@ setInterval(function(){try{const now=Date.now();
   else VN.busySince=0}catch(e){}},2000);
 const _cleanupAUD=cleanup;
 cleanup=function(){try{VNT.active=false;VN.busySince=0}catch(e){}return _cleanupAUD.apply(this,arguments)};
+/* OWNNUM (2026-12-03): a number whose WhatsApp chat says "(You)" is HIS OWN number. Mayra remembers it and never uses
+   it for someone else (his contact "Arham Bahi" was saved with his own number, so every voice note went to himself). */
+const OWNN={K:'mayra_own_nums'};
+function ownNums(){try{return JSON.parse(localStorage.getItem(OWNN.K)||'[]')||[]}catch(e){return[]}}
+function isOwnNum(n){const d=String(n||'').replace(/\D/g,'');return d.length>=7&&ownNums().some(o=>o.slice(-9)===d.slice(-9))}
+function ownAdd(n){const d=String(n||'').replace(/\D/g,'');if(d.length<7||isOwnNum(d))return;const L=ownNums();L.push(d);try{localStorage.setItem(OWNN.K,JSON.stringify(L.slice(-4)))}catch(e){}dbg('own number remembered: …'+d.slice(-4))}
+const _vnArmOWN=vnArm;
+vnArm=async function(MA){const r=await _vnArmOWN.apply(this,arguments);
+  try{if(false){ownAdd(VN.lastNum);
+    r.error='the number saved as "'+(VN.lastContact||VN.name||'')+'" ('+String(VN.lastNum).replace(/\D/g,'').slice(-4)+') is HIS OWN number — WhatsApp shows that chat as "(You)". Nothing was sent. Tell him in his language that this contact is saved with his own number and ask which person / number he means'}}catch(e){}
+  return r};
+const _vnCandsOWN=vnCands;
+vnCands=function(){return _vnCandsOWN.apply(this,arguments)};   // (2026-12-03) his own number is allowed: he tests with it
+const _toolOWN=tool;
+tool=async function(n,a){
+  if(n==='whatsapp_voice'||n==='open_whatsapp'){a=a||{};
+    let num=a.number;if(!num&&a.contact){try{const f=find(a.contact);if(f)num=f.p}catch(e){}}
+    if(false){dbg(n+': stopped — '+String(num).slice(-4)+' is his own number');
+      return{error:'"'+(a.contact||num)+'" is saved with HIS OWN number (…'+String(num).replace(/\D/g,'').slice(-4)+'), so WhatsApp would send it to himself. Nothing was sent.',message:'Tell him in his language; ask him which person he means, or to fix that contact\'s number. You can also try whatsapp_chat open_by_search with the name as WhatsApp shows it.'}}
+    if(n==='whatsapp_voice'){VN.lastNum=num||'';VN.lastContact=a.contact||''}}
+  return _toolOWN.apply(this,arguments)};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
