@@ -436,7 +436,7 @@ function setupMsg(){return {setup:{
       generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:(window.__tcVoice&&window.__tcVoice())||$('voice').value}}}},
       systemInstruction:{parts:[{text:SPEAK_ONLY+persona()+sysExtra()}]},
       inputAudioTranscription:{},outputAudioTranscription:{},tools:(function(T){return $('gs').checked?[{googleSearch:{}}].concat(T):T})(window.__tcFilter?window.__tcFilter(TOOLS):TOOLS),...(noExtras?{}:{realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',prefixPaddingMs:160,silenceDurationMs:700},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}})}}}
-function wsCloseHandler(w){return e=>{dbg('websocket closed, code='+e.code);
+function wsCloseHandler(w){return e=>{dbg('websocket closed, code='+e.code+(e.reason?' — '+String(e.reason).slice(0,160):'')+(e.code===1007&&window.__wsLast?' · last sent: '+window.__wsLast.join(' | '):''));
        if(w===ws&&!live&&!stopping){status('⚠ Gemini کنکشن بند ہوا: کوڈ '+e.code+(e.reason?' · '+e.reason:''))}
       if(w!==ws)return;
       if(live&&!stopping&&(swapping||softRenew('closed '+e.code)))return;
@@ -752,7 +752,7 @@ function confirmAct(msg){return new Promise(res=>{const d=document.createElement
 async function tool(n,a){
   // (2026-12-02) the on-screen yes/no box only when Mayra is on the screen: from inside WhatsApp or another app he cannot
   // see it, and it used to time out as "declined" (open_whatsapp was cancelled 3 times in his log)
-  if($('askc').checked&&!document.hidden){let m=null;
+  if($('askc').checked&&ownInFront()){let m=null;
     if(n==='send_sms')m='SMS بھیجیں؟\n'+(a.contact||a.number||'')+'\n'+(a.message||'');
     else if(n==='call_contact'&&a.mode!=='dial')m='کال کریں؟\n'+(a.contact||a.number||'');
     else if(n==='open_whatsapp'&&a.message)m='واٹس ایپ پر بھیجیں؟\n'+(a.contact||a.number||'')+'\n'+a.message;
@@ -3360,6 +3360,7 @@ startScreenNative=async function(){
   screenOn=true};
 setInterval(function(){try{
   if(!scrIsOn()||!live||!ws||ws.readyState!==1)return;
+  if(ownInFront()&&!SCR.force)return;   // (2026-12-04) the last picture is of the app he left: never show it again as "now"
   const now=Date.now();
   // a new Gemini session (after a reconnect) knows nothing: show it the screen and tell it sharing is on
   if(SCR.lastWs!==ws){SCR.lastWs=ws;SCR.noted=null;sendLastFrame();scrNote(true);return}
@@ -3607,11 +3608,20 @@ function gridify(b64){return new Promise(res=>{const im=new Image();
     res(c.toDataURL('image/jpeg',0.62).split(',')[1])}catch(e){res(b64)}};
   im.onerror=()=>res(b64);im.src='data:image/jpeg;base64,'+b64})}
 SCR.lastRaw='';SCR.realFails=0;
+/* FRONT (2026-12-04): which app is really in front. document.hidden is NOT enough: the bubble and screen sharing keep
+   Mayra "visible" while he is inside WhatsApp — that made her think she was on her own screen and resend an old picture. */
+const FRONT={app:'',at:0,busy:false,warned:false};
+async function frontPoll(){if(FRONT.busy)return;const MA=(typeof plug==='function')?plug('MayraAccess'):null;if(!(NATIVE&&MA&&MA.frontApp)){if(NATIVE&&MA&&!FRONT.warned){FRONT.warned=true;dbg('front app: this APK has no frontApp (new MayraAccessPlugin.java needed) — using the page visibility')}return}
+  FRONT.busy=true;try{const r=await MA.frontApp();const a=String(r&&r.app||'');
+    if(a&&!/systemui|inputmethod|keyboard|gboard|honeyboard/i.test(a)){if(a!==FRONT.app&&FRONT.app)dbg('front app: '+FRONT.app+' → '+a);FRONT.app=a}FRONT.at=Date.now()}catch(e){}FRONT.busy=false}
+setInterval(function(){try{if(live||(typeof A11M!=='undefined'&&A11M.bridge))frontPoll()}catch(e){}},1200);
+document.addEventListener('visibilitychange',function(){try{frontPoll()}catch(e){}});
+function ownInFront(){if(FRONT.app&&Date.now()-FRONT.at<5000)return /mayraai/.test(FRONT.app);return !document.hidden}
 // the screenshot loop (replaces the older one): same timing, grid added, "too soon" ignored, never jumps to the old prompt
 SCR.snapLoop2=true;
 setInterval(async function(){
   if(!SCR.snapOn||SCR.snapBusy2||!live||!ws||ws.readyState!==1)return;
-  if(!document.hidden&&!SCR.force)return;   // (2026-12-03) Mayra's own screen is in front: no pictures of herself (they made the app jam and slowed his voice)
+  if(ownInFront()&&!SCR.force)return;   // (2026-12-04: real front app) (2026-12-03) Mayra's own screen is in front: no pictures of herself (they made the app jam and slowed his voice)
   const now=Date.now(),watching=now<SCR.watchUntil,busy=watching||now-lastVoice<20000||now-SCR.lastUi<25000||now-SCR.lastAsk<25000;
   if(!SCR.force&&now-SCR.lastSnap<(watching?1100:busy?2000:5000))return;
   SCR.snapBusy2=true;SCR.lastSnap=now;
@@ -5822,7 +5832,7 @@ tool=async function(n,a){
   a=Object.assign({},a||{});const msg=String(a.message||'').trim();
   const num=String(a.number||'').trim();const hasNum=/\d{7,}/.test(num.replace(/\D/g,''));
   let label=String(a.contact||'').trim();
-  if(!hasNum&&label){const c=vnCands(label);
+  if(!hasNum&&label){let c=vnCands(label);{const ex=c.filter(x=>x.exact);if(ex.length===1&&c.length>1){dbg('contact: "'+label+'" is saved exactly once — using it, no question');c=ex;a.number='+'+String(ex[0].number).replace(/\D/g,'')}}   /* (2026-12-04) exact name wins over "Arham Bahi Lahore TikTok Friend" */
     if(c.length>1)return{status:'ask_user',choices:c.slice(0,6).map(x=>({name:x.name,number:x.number,ends_with:(c.filter(y=>y.number.slice(-4)===x.number.slice(-4)).length>1?'+'+x.number:x.number.slice(-4))})),message:'"'+label+'" matches '+c.length+' saved numbers. Ask him naturally which one he means (say the saved names; if two names are the same, tell them apart by ends_with — the last 4 digits, or the country code when those are the same too). Then call whatsapp_voice again with number set to the chosen full number, contact set to that saved name, and the same message.'};
     if(c.length===1)label=c[0].name+' ('+c[0].number.slice(-4)+')';
     if(!c.length){let f=null;try{f=find(label)}catch(e){}if(!f)return _toolVNC.call(this,n,a);label=f.n+' ('+String(f.p).slice(-4)+')';a.number=f.p;a.contact=f.n}}
@@ -6697,7 +6707,7 @@ async function eyesLook(){const MA=plug('MayraAccess');if(!(NATIVE&&MA))return n
   const d=eyesDesc(m);d.at=Date.now();return d}
 setInterval(async function(){
   if(!live||EYES.busy||VN.phase||VNT.active)return;
-  if(!document.hidden){   // (2026-12-03) Mayra's own screen: known without reading her whole page (that read made scrolling jam)
+  if(ownInFront()){   // (2026-12-03) Mayra's own screen: known without reading her whole page (that read made scrolling jam)
     const d={where:'Mayra\'s own screen',app:'com.rjbilal.mayraai',chat:false,box:false,sig:'com.rjbilal.mayraai|',at:Date.now()};
     if(EYES.cur&&d.sig!==EYES.cur.sig&&Date.now()-EYES.ownAt>3500){EYES.moved={from:EYES.cur.where,to:d.where,at:Date.now()};dbg('eyes: he moved the screen: '+EYES.cur.where+' → '+d.where)}
     EYES.cur=d;return}
@@ -7131,7 +7141,7 @@ setInterval(function(){try{
   dbg('notes: '+parts.length+' hidden note(s) given in a quiet gap')}catch(e){}},500);
 /* FIX0312 (2026-12-03, from his morning log) */
 // a voice note waiting for her voice never waits forever
-setInterval(function(){try{if(VN.phase==='await'){if(!VN.awaitAt){VN.awaitAt=Date.now();VN.poked=false}
+setInterval(function(){try{if(VN.phase==='await'&&!(window.__VNC&&window.__VNC.buf.length)){if(!VN.awaitAt){VN.awaitAt=Date.now();VN.poked=false}
     if(!VN.poked&&Date.now()-VN.awaitAt>7000&&ws&&ws.readyState===1){VN.poked=true;dbg('voice note: she has not started — giving her the words again');
       try{ws.send(JSON.stringify({realtimeInput:{text:'[App note: WhatsApp is recording now. Say these words now, nothing else: «'+VN.msg+'»]'}}))}catch(e){}}
     if(Date.now()-VN.awaitAt>20000){VN.awaitAt=0;vnEnd(false,'she did not start speaking the message')}}else VN.awaitAt=0}catch(e){}},1000);
@@ -7271,7 +7281,7 @@ tool=async function(n,a){
         if(ok){dbg('task: the chat "'+head+'" is open on the screen — using it');
           if(!String(a.message||'').trim())return{status:'chat opened',opened:true,chat:head,note:'His chat is open on the screen (checked).'};
           // the yes/no box rule stays the same as for open_whatsapp
-          if($('askc').checked&&!document.hidden&&a.confirmed!==true){const c=await confirmAct('واٹس ایپ پر بھیجیں؟\n'+head+'\n'+a.message);
+          if($('askc').checked&&ownInFront()&&a.confirmed!==true){const c=await confirmAct('واٹس ایپ پر بھیجیں؟\n'+head+'\n'+a.message);
             if(c===null)return{status:'not answered',note:'The yes/no box got no tap. Ask him by voice if you should send it; if yes, call again with confirmed=true.'};
             if(!c)return{status:'cancelled',note:'He tapped No on the screen. Tell him it was cancelled.'}}
           const r=await tool('whatsapp_chat',{action:'send_text',message:a.message});if(r&&typeof r==='object')r.chat=head;return r}}}catch(e){}}}
@@ -7291,6 +7301,7 @@ vnArm=async function(MA){
     if(head&&(VN.strict||own)&&VN.expect&&VN.expect.length&&!same){
       taskStep('before recording: the open chat is "'+head+'", not '+VN.expect[0]);TASK.err='wrong chat';
       return{ok:false,error:'the chat on the screen is "'+head+'", not '+VN.expect[0]+', so nothing was recorded'}}
+    if(head&&/^this chat$/i.test(String(VN.name||'')))VN.name=hc;   /* (2026-12-04) the report says the real name */
     if(head){VN.head=head;TASK.last='right chat "'+head+'" before recording';taskStep('verified before recording: "'+head+'"')}}}catch(e){}
   return _vnArmAG.apply(this,arguments)};
 // a voice note's own end clears the expected name
@@ -7348,7 +7359,7 @@ vnMicRestore=async function(){if(A11M.on){VN.micOff=false;VN.micHeld=false;dbg('
   return _vnMicRestoreA11M.apply(this,arguments)};
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&A11M.bridge&&A11M.on&&!GB.on)a11mBridgeCheck()});
 async function a11mBridgeCheck(){if(!(A11M.bridge&&A11M.on)||GB.on||A11M.busy)return;const MA=plug('MayraAccess');let front='';
-  try{if(MA&&MA.uiMap){const m=await getMap(MA);front=m.app||''}}catch(e){}
+  try{if(FRONT.app&&Date.now()-FRONT.at<4000)front=FRONT.app;else if(MA&&MA.uiMap){const m=await getMap(MA);front=m.app||''}}catch(e){}
   if(front===SELF_PKG||(!front&&!document.hidden)){A11M.bridge=false;a11mStop('Mayra opened again')}}
 setInterval(function(){try{a11mBridgeCheck()}catch(e){}},2500);
 const _cleanupA11M=cleanup;
@@ -7417,7 +7428,7 @@ tool=async function(n,a){a=a||{};
   return _toolNEWS.apply(this,arguments)};
 /* SEEN (2026-12-04): "what is on the screen / whose chat is this?" — she answers only from a fresh look */
 const _sxSEEN=sysExtra;
-sysExtra=function(){return _sxSEEN.apply(this,arguments)+' WHAT IS ON THE SCREEN: when he asks what is on the screen now, which chat or page is open, or whom you sent something to, first call ui_read (or look at the newest screen picture) and answer only from that — say the chat name exactly as written at the top (e.g. "Sim (You)" = his own number). Never answer from what you planned or from an earlier tool result; if the screen shows something else than you thought, say so plainly.'};
+sysExtra=function(){return _sxSEEN.apply(this,arguments)+' NEWS: every time he asks for news or headlines — even again, even a minute later, even the same channel — call news_headlines and read only what it returns now; never repeat headlines from earlier in the talk as if they were new, and say how old each one is exactly as the tool says. WHAT IS ON THE SCREEN: when he asks what is on the screen now, which chat or page is open, or whom you sent something to, first call ui_read (or look at the newest screen picture) and answer only from that — say the chat name exactly as written at the top (e.g. "Sim (You)" = his own number). Never answer from what you planned or from an earlier tool result; if the screen shows something else than you thought, say so plainly.'};
 /* NEWSRSS (2026-12-04): headlines first come FREE from news feeds (Google News, Express, BBC Urdu) fetched natively —
    no Gemini quota, so no more "technical problem". The Gemini search stays as the second try; Live's own search as the third. */
 async function newsGetText(u){
@@ -7426,32 +7437,51 @@ async function newsGetText(u){
       if(r&&r.status>=200&&r.status<400&&r.data)return typeof r.data==='string'?r.data:String(r.data)}}catch(e){dbg('news feed native: '+e)}
   const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);return await r.text()}
 function newsAgo(t){const m=Math.round((Date.now()-t)/60000);if(!(m>=0))return'';if(m<2)return'just now';if(m<60)return m+' minutes ago';const h=Math.round(m/60);return h<24?(h+(h===1?' hour ago':' hours ago')):'yesterday'}
+function newsStrip(h){h=String(h||'');if(!h)return'';if(/</.test(h)){try{const d=new DOMParser().parseFromString('<div>'+h+'</div>','text/html');d.querySelectorAll('script,style,figure,figcaption,a[href*="news.google"]').forEach(e=>e.remove());h=d.body.textContent||''}catch(e){h=h.replace(/<[^>]+>/g,' ')}}
+  return h.replace(/\s+/g,' ').replace(/The post .{0,200} appeared first on .{0,80}$/i,'').trim()}
 function newsParse(xml,fallbackSrc){const out=[];let d;try{d=new DOMParser().parseFromString(xml,'text/xml')}catch(e){return out}
   const ch=d.querySelector('channel>title');const chT=ch?ch.textContent.trim():(fallbackSrc||'');
   d.querySelectorAll('item').forEach(it=>{const g=k=>{const e=it.getElementsByTagName(k)[0];return e?e.textContent.trim():''};
     let title=g('title').replace(/<[^>]+>/g,'');let src=g('source');const pd=Date.parse(g('pubDate')||g('dc:date')||'');
     if(!src){const m=title.match(/\s[-–]\s([^-–]{2,40})$/);src=m?m[1]:chT}
     title=title.replace(/\s[-–]\s[^-–]{2,40}$/,'').trim();
-    if(title.length>8)out.push({title:title,source:src.replace(/\s*-\s*Google News$/i,''),t:isNaN(pd)?0:pd})});
+    let body=g('content:encoded')||g('description');try{body=newsStrip(body)}catch(e){body=''}
+    if(body&&(body.length<40||vncNorm(body).indexOf(vncNorm(title).slice(0,30))===0&&body.length<title.length+40))body='';
+    if(title.length>8)out.push({title:title,source:src.replace(/\s*-\s*Google News$/i,''),t:isNaN(pd)?0:pd,body:body.slice(0,3000),link:g('link')})});
   return out}
-function newsFeeds(topic){const q=encodeURIComponent;const world=/world|dunya|دنیا|international|عالمی/i.test(topic),saudi=/saudi|سعودی|ksa|riyadh/i.test(topic);
+const NEWS_OUT=[
+  {re:/geo|جیو|جیئو/i,name:'Geo',urls:['https://www.geo.tv/rss/1/0','https://news.google.com/rss/search?q='+encodeURIComponent('site:urdu.geo.tv when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en','https://news.google.com/rss/search?q='+encodeURIComponent('site:geo.tv when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en']},
+  {re:/\bary\b|اے\s*آر\s*وائی|اے\s*ار\s*وائی|اری\s*نیوز/i,name:'ARY',urls:['https://urdu.arynews.tv/feed/','https://arynews.tv/feed/']},
+  {re:/bbc|بی\s*بی\s*سی/i,name:'BBC',urls:['https://feeds.bbci.co.uk/urdu/rss.xml']},
+  {re:/express|ایکسپریس/i,name:'Express',urls:['https://www.express.pk/feed/']},
+  {re:/dawn|ڈان/i,name:'Dawn',urls:['https://www.dawn.com/feeds/home']}];
+const NEWS_TRUST=/geo|ary|dawn|express|samaa|dunya|bbc|tribune|the news|jang|aaj|92\s*news|reuters|al\s*jazeera|arab news|radio pakistan|ptv|business recorder|the nation|nation\.com|associated press|\bap\b|afp|urdu news|independent urdu|voa/i;
+function newsOutlet(topic){return NEWS_OUT.find(o=>o.re.test(topic||''))||null}
+function newsFeeds(topic){const q=encodeURIComponent;topic=String(topic||'');const world=/world|dunya\b|دنیا|international|عالمی/i.test(topic),saudi=/saudi|سعودی|ksa|riyadh/i.test(topic);
+  const o=newsOutlet(topic);if(o)return o.urls;
   if(saudi)return['https://news.google.com/rss/search?q='+q('Saudi Arabia when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en','https://news.google.com/rss?hl=ar&gl=SA&ceid=SA:ar'];
   if(world)return['https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-PK&gl=PK&ceid=PK:en','https://feeds.bbci.co.uk/urdu/rss.xml'];
-  if(topic)return['https://news.google.com/rss/search?q='+q(topic+' when:1d')+'&hl=ur&gl=PK&ceid=PK:ur','https://news.google.com/rss/search?q='+q(topic+' when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en'];
-  return['https://news.google.com/rss?hl=ur&gl=PK&ceid=PK:ur','https://news.google.com/rss?hl=en-PK&gl=PK&ceid=PK:en','https://www.express.pk/feed/','https://feeds.bbci.co.uk/urdu/rss.xml']}
-async function newsRss(topic){const urls=newsFeeds(topic);let all=[];
+  const plain=topic.replace(/pakistan|پاکستان|today|aaj|آج|latest|تازہ|taza|news|khabar|خبریں|خبر|headlines?|ہیڈ\s*لائنز?|سرخیاں|کی|ki/gi,'').trim();
+  const base=['https://news.google.com/rss?hl=en-PK&gl=PK&ceid=PK:en','https://urdu.arynews.tv/feed/','https://www.express.pk/feed/','https://feeds.bbci.co.uk/urdu/rss.xml','https://www.geo.tv/rss/1/0'];
+  if(plain.length>=2)return['https://news.google.com/rss/search?q='+q(plain+' when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en'].concat(base.slice(0,2));
+  return base}
+async function newsRss(topic,lim,raw){const urls=newsFeeds(topic);let all=[];
   const res=await Promise.all(urls.map(u=>Promise.race([newsGetText(u).then(x=>newsParse(x)),new Promise(r=>setTimeout(()=>r([]),12000))]).catch(e=>{dbg('news feed failed: '+u.slice(0,60)+' '+e);return[]})));
   res.forEach(a=>all=all.concat(a));
   const seen={},fresh=[];const now=Date.now();
   all.sort((a,b)=>b.t-a.t).forEach(x=>{const k=x.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'').slice(0,40);if(seen[k])return;seen[k]=1;
     if(x.t&&now-x.t>36*3600000)return;fresh.push(x)});
-  return fresh.slice(0,8).map(x=>({headline:x.title,source:x.source,when:x.t?newsAgo(x.t):''}))}
+  const o=newsOutlet(topic);let pick=fresh;
+  if(!o){const tr=fresh.filter(x=>NEWS_TRUST.test(x.source||'')),un=fresh.filter(x=>!NEWS_TRUST.test(x.source||''));pick=tr.length>=5?tr:tr.concat(un)}
+  const hm=t=>{try{return new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
+  if(raw)return pick.slice(0,lim||40).map(x=>Object.assign({},x,{source:(o&&!NEWS_TRUST.test(x.source||''))?o.name:x.source}));
+  return pick.slice(0,lim||8).map(x=>({headline:x.title,source:(o&&!NEWS_TRUST.test(x.source||''))?o.name:x.source,when:x.t?newsAgo(x.t):'',time:x.t?hm(x.t):''}))}
 const _newsFetchR=newsFetch;
 newsFetch=async function(topic){topic=String(topic||'').trim();const key='rss|'+(topic||'pk').toLowerCase();const c=NEWS.cache[key];
   if(c&&Date.now()-c.t<300000)return Object.assign({cached_minutes_ago:Math.round((Date.now()-c.t)/60000)},c.r);
   let h=[];try{h=await newsRss(topic)}catch(e){dbg('news feeds: '+e)}
-  if(h.length>=3){const r={found:h.length,checked_at:newsNow(),from:'news feeds',headlines:h,
-      note:'Some headlines may be in English or Arabic: say each one in simple Urdu yourself. Keep the source names (Geo, ARY, Dawn, Express, BBC Urdu...) and how long ago.'};
+  if(h.length>=3||(h.length>=1&&newsOutlet(topic))){const r={found:h.length,checked_at:newsNow(),from:'news feeds',headlines:h,
+      note:'Fetched just now at '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'. Some headlines may be in English: say each one in simple Urdu yourself. Keep the source names (Geo, ARY, Dawn, Express, BBC Urdu...) and say how long ago exactly as "when" gives it. These are true only for now: if he asks for news again later, call news_headlines again — never repeat these from memory as new.'};
     NEWS.cache[key]={t:Date.now(),r:r};dbg('news: '+h.length+' headlines from the news feeds ('+(topic||'Pakistan')+')');return r}
   dbg('news: feeds gave '+h.length+' — trying Gemini search');
   const r=await _newsFetchR(topic);
@@ -7484,11 +7514,183 @@ tool=async function(n,a){
   if(!(typeof VN!=='undefined'&&VN.phase))try{VN.head=''}catch(e){}
   const r=await _toolTRUTH.apply(this,arguments);
   try{const head=VN.head||'';if(r&&typeof r==='object'&&head){const hc=head.replace(/\s*\((you|آپ)\)\s*$/i,'').trim();r.chat_on_screen=head;
+      if(n==='whatsapp_chat'||/^(this chat|اس چیٹ)$/i.test(String(r.to||''))){   /* (2026-12-04) "this chat" = the open chat: just name it, no "NOT this chat" */
+        if(r.to!==undefined||r.ok){r.to=head;if(r.ok&&typeof r.message==='string')r.message=r.message.replace(/this chat/g,head)}return r}
       const asked=String(r.to||(a&&a.contact)||'');
       if(asked&&!/^[+\d][\d\s-]{6,}$/.test(asked)&&!agSame(asked,hc,0.6)&&!agSame(asked,head,0.6)){
         dbg('truth: asked "'+asked+'" but the open chat was "'+head+'"');r.to=head;
         r.message=(r.ok||/sent/.test(String(r.status||'')))?('It went to the chat "'+head+'" — that is the chat that was open, NOT '+asked+'. Tell him this truthfully in one line and ask if he wants it sent to '+asked+' as well.'):r.message}}}catch(e){}
   return r};
+/* LOOKNOW (2026-12-04): "what do you see / where am I" — a fresh reading of the real screen goes with the picture */
+async function lookNow(){try{await frontPoll()}catch(e){}
+  if(ownInFront())return{where:"Mayra's own screen (he is in the Mayra app now)",texts:[]};
+  const MA=plug('MayraAccess');if(!(NATIVE&&MA&&MA.uiMap))return null;let m;try{m=await getMap(MA)}catch(e){return null}
+  const d=eyesDesc(m);const texts=(m.items||[]).filter(x=>!x.box&&(x.text||x.desc)).map(x=>String(x.text||x.desc).replace(/\s+/g,' ').trim()).filter(t=>t&&t.length<80).slice(0,14);
+  try{EYES.cur=Object.assign(d,{at:Date.now()})}catch(e){}return{where:d.where,texts:texts}}
+const _toolLOOK=tool;
+tool=async function(n,a){const r=await _toolLOOK.apply(this,arguments);
+  if(n==='share_screen'&&a&&a.on!==false&&r&&r.screen_shared){try{const L=await lookNow();if(L){r.screen_now=L.where;if(L.texts.length)r.visible_text=L.texts;
+        r.note='This is the screen RIGHT NOW (read from the phone this second): '+L.where+'. Describe only this. If the picture you have looks different, the picture is old — trust this text.'}}catch(e){}}
+  return r};
+/* WSGUARD (2026-12-04): his log had a 1007 loop ("invalid data") for 1.5 minutes after a voice note to "waseem 👑💞 Bhutta".
+   Nothing broken goes to Gemini any more: half-emoji characters are removed, and an empty or broken screen picture is not sent. */
+function wsClean(v,d){if(d>8)return v;if(typeof v==='string')return v.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g,'').replace(/(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g,'$1');
+  if(Array.isArray(v))return v.map(x=>wsClean(x,d+1));if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=(k==='data'&&typeof v[k]==='string'&&v[k].length>4000)?v[k]:wsClean(v[k],d+1);return o}return v}
+const WSG={badAt:0};
+try{if(!WebSocket.prototype.__wsgOk){WebSocket.prototype.__wsgOk=true;const _wsSend=WebSocket.prototype.send;
+  WebSocket.prototype.send=function(t){try{if(typeof t==='string'&&t.length<60000&&/\\ud[89a-f]|[\uD800-\uDFFF]/i.test(t))
+      t=t.replace(/\\u(d[89ab][0-9a-f]{2})(\\ud[c-f][0-9a-f]{2})?|\\ud[c-f][0-9a-f]{2}/gi,function(m,hi,lo){return hi&&lo?m:''})
+           .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g,'').replace(/(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g,'$1')}catch(e){}return _wsSend.call(this,t)}}}catch(e){}
+function wsKind(x){try{if(x.toolResponse)return 'toolResponse('+((x.toolResponse.functionResponses||[]).map(f=>f.name).join(','))+')';if(x.clientContent)return 'clientContent';
+  if(x.realtimeInput){const r=x.realtimeInput;return 'realtime:'+(r.video?'image '+String(r.video.data||'').length:r.audio?'audio':r.text!==undefined?'text':r.audioStreamEnd?'audioEnd':Object.keys(r).join(','))}if(x.setup)return 'setup';return Object.keys(x).join(',')}catch(e){return '?'}}
+const _sendWSG=send;
+send=function(x){try{
+    if(x&&x.realtimeInput&&x.realtimeInput.video){const d=x.realtimeInput.video.data;
+      if(typeof d!=='string'||d.length<1500||!/^\/9j\//.test(d)){if(Date.now()-WSG.badAt>30000){WSG.badAt=Date.now();dbg('screen: a broken/empty picture was not sent ('+(typeof d==='string'?d.length:typeof d)+')')}
+        try{if(lastImg===d)lastImg=null}catch(e){}return}}
+    if(x&&!(x.realtimeInput&&(x.realtimeInput.audio||x.realtimeInput.video)))x=wsClean(x,0);
+    const k=wsKind(x);if(!/audio$/.test(k)){window.__wsLast=(window.__wsLast||[]).concat(k).slice(-3)}
+  }catch(e){}return _sendWSG.call(this,x)};
+/* VNCLEAN (2026-12-04): only the message goes into the voice note.
+   His log: words like "ٹھیک ہے، ابھی بھیجتی ہوں" were recorded together with the message.
+   Now (live voice) her whole answer is held back first, the message part is found with her own transcript and the
+   quiet gaps in the sound, and only that part is played into WhatsApp. With the prepared voice, her live talk is kept
+   out of the recording completely. */
+const VNC={buf:[],tx:'',first:0,timer:0,release:false,dropLog:0};window.__VNC=VNC;
+function vncReset(){clearTimeout(VNC.timer);VNC.buf=[];VNC.tx='';VNC.first=0;VNC.timer=0}
+function vncNorm(t){try{t=String(t||'').normalize('NFKC')}catch(e){t=String(t||'')}
+  return t.toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[ةهۂۃ]/g,'ہ').replace(/[آأإٱ]/g,'ا').replace(/ے/g,'ی').replace(/ؤ/g,'و').replace(/[ً-ٰٟ]/g,'').replace(/[^\p{L}\p{N}]/gu,'')}
+// where the message sits inside what she said, as fractions 0..1 of her transcript (null = could not tell)
+function vncSpan(tx,msg){const T=vncNorm(tx),M=vncNorm(msg);if(!T||!M)return null;
+  if(T.length<=M.length+4)return{s:0,e:1,whole:true};
+  let s=-1;for(const k of [12,10,8,6,5,4]){if(k>M.length)continue;const i=T.indexOf(M.slice(0,k));if(i>=0){s=i;break}}
+  if(s<0){const ws=String(msg).split(/\s+/).map(vncNorm).filter(Boolean);let off=0;
+    for(let j=0;j<Math.min(4,ws.length);j++){const w=ws[j];if(w.length>=3){const i=T.indexOf(w);if(i>=0){s=Math.max(0,i-off);break}}off+=w.length}}
+  if(s<0)return null;
+  let e=-1;for(const k of [12,10,8,6,5,4]){if(k>M.length)continue;const i=T.indexOf(M.slice(-k),s);if(i>=0){e=i+k;break}}
+  if(e<=s)e=Math.min(T.length,s+M.length);
+  return{s:s/T.length,e:e/T.length,whole:false}}
+function vncEnergy(pcm){const W=480,out=[];for(let i=0;i+W<=pcm.length;i+=W){let a=0;for(let j=i;j<i+W;j++)a+=pcm[j]*pcm[j];out.push(Math.sqrt(a/W))}return out}
+// a quiet gap (>=100 ms) near the guessed cut: cut there so no half word of the extra talk is left
+function vncSnap(en,target,from,to,atEnd){const Q=450;let best=null;let i=Math.max(0,from);
+  while(i<Math.min(en.length,to)){if(en[i]<Q){let j=i;while(j<en.length&&en[j]<Q)j++;if(j-i>=5){const cut=atEnd?i+2:j-2;const d=Math.abs(cut-target);if(!best||d<best.d)best={cut:cut,d:d}}i=j}else i++}
+  return best?best.cut:null}
+function vncTrim(chunks,tx,msg){let n=0;chunks.forEach(c=>n+=c.byteLength>>1);const pcm=new Int16Array(n);let o=0;
+  chunks.forEach(c=>{const dv=new DataView(c.buffer,c.byteOffset,c.byteLength&~1);for(let i=0;i<(c.byteLength>>1);i++)pcm[o++]=dv.getInt16(i*2,true)});
+  const sp=vncSpan(tx,msg);const FR=480;const en=vncEnergy(pcm);const nf=en.length;
+  let a=0,b=n,how='whole';
+  if(sp&&!sp.whole){const ts=Math.round(sp.s*nf),te=Math.round(sp.e*nf);
+    let cs=sp.s>0.02?vncSnap(en,ts,ts-50,ts+30,false):0;if(cs===null)cs=Math.max(0,ts-15);
+    let ce=sp.e<0.98?vncSnap(en,te,te-30,te+50,true):nf;if(ce===null)ce=Math.min(nf,te+25);
+    if(ce-cs>=25){a=cs*FR;b=Math.min(n,ce*FR+FR);how='cut '+(a/24000).toFixed(1)+'s–'+(b/24000).toFixed(1)+'s of '+(n/24000).toFixed(1)+'s'}}
+  // leading/trailing silence off too (WhatsApp would record it)
+  while(a<b-2400){let q=true;for(let j=a;j<a+480&&j<b;j++)if(Math.abs(pcm[j])>900){q=false;break}if(!q)break;a+=480}
+  const out=pcm.slice(Math.max(0,a-2400),b);   // 0.1 s of air before the first word
+  const bytes=new Uint8Array(out.buffer);const parts=[];for(let i=0;i<bytes.length;i+=9600)parts.push(bytes.slice(i,Math.min(bytes.length,i+9600)));
+  return{parts:parts,how:how,span:sp}}
+function vncHasMsg(tx,msg){const T=vncNorm(tx),M=vncNorm(msg);if(!M)return true;if(!T)return false;
+  if(/[\u0600-\u06ff]/.test(msg)!==/[\u0600-\u06ff]/.test(tx))return true;   // different script in her transcript: cannot compare, keep it
+  const k=Math.min(6,M.length);if(T.indexOf(M.slice(0,k))>=0||T.indexOf(M.slice(-k))>=0)return true;
+  const ws=String(msg).split(/\s+/).map(vncNorm).filter(w=>w.length>=3);if(!ws.length)return T.length>=M.length*0.5;
+  return ws.filter(w=>T.indexOf(w)>=0).length>=Math.max(1,Math.ceil(ws.length*0.3))}
+const _playVC=play;
+function vncRelease(why){if(!VNC.buf.length||VN.phase!=='await'){vncReset();return}
+  let r;try{r=vncTrim(VNC.buf,VNC.tx,VN.msg)}catch(e){r={parts:VNC.buf.slice(),how:'whole (trim error '+e+')'}}
+  dbg('voice note: her words held and checked ('+why+'): '+r.how+(VNC.tx?' · heard «'+VNC.tx.trim().slice(0,70)+'»':''));
+  vncReset();if(!r.parts.length){return}
+  VN.turnDone=true;VNC.release=true;try{r.parts.forEach(p=>_playVC(p))}finally{VNC.release=false}}
+play=function(u){try{
+    if(VN.phase==='tts'){if(Date.now()-VNC.dropLog>4000){VNC.dropLog=Date.now();dbg('voice note: her live talk kept out of the recording')}return}
+    if(VN.phase==='await'&&!VNC.release){VNC.buf.push(u);if(!VNC.first){VNC.first=Date.now();clearTimeout(VNC.timer);VNC.timer=setTimeout(function(){vncRelease('25 s limit')},25000)}return}
+  }catch(e){}return _playVC.apply(this,arguments)};
+const _capVC=cap;
+cap=function(role,text){try{if(role==='Mayra'&&VN.phase==='await')VNC.tx+=String(text||'')}catch(e){}return _capVC.apply(this,arguments)};
+const _saveTurnVC=saveTurn;
+saveTurn=function(){const r=_saveTurnVC.apply(this,arguments);
+  try{if(VN.phase==='await'&&VNC.buf.length){
+      if(vncHasMsg(VNC.tx,VN.msg)||!VNC.tx.trim())vncRelease('her turn ended');
+      else{dbg('voice note: she only said «'+VNC.tx.trim().slice(0,60)+'» — not the message; nothing recorded, giving her the words');vncReset();VN.turnDone=false;
+        try{if(ws&&ws.readyState===1)ws.send(JSON.stringify({realtimeInput:{text:'[App note: WhatsApp is recording now. Say only these words, nothing before or after: «'+VN.msg+'»]'}}))}catch(e){}}}}catch(e){}
+  return r};
+const _cleanupVC=cleanup;
+cleanup=function(){try{vncReset()}catch(e){}return _cleanupVC.apply(this,arguments)};
+/* ANCHOR (2026-12-04): Mayra as a Pakistani Urdu news anchor. Everything is fetched and prepared in the background
+   (news feeds through the phone, no page, no browser, nothing on the screen); she only speaks the bulletin.
+   Modes: bulletin (default "aaj ki taza khabrein"), breaking, daily (10-15 headlines), full (bulletin + reports + background),
+   detail ("is khabar ki mazeed tafseel"). */
+const ANC={cache:{},last:null};
+try{const d=TOOLS[0].functionDeclarations.find(x=>x.name==='news_headlines');if(d){
+  d.description='The newest news, fetched in the background (nothing opens on the screen) — you then present it as a professional Pakistani Urdu news anchor. Call it EVERY time he asks for news (taza khabrein, breaking news, headlines, bulletin, "news analyze karo", "is khabar ki tafseel"), even if you read news a minute ago. mode: bulletin (default: "aaj ki taza khabrein"), breaking ("breaking news"), daily ("daily headlines"), full ("mukammal bulletin", "full news analyze"), detail ("is khabar ki mazeed tafseel" — set story to the number or a few words of the story). topic: empty = Pakistan, or "world", "saudi", "sports", "business", a channel (Geo, ARY, BBC, Express, Dawn) or any subject.';
+  d.parameters={type:'OBJECT',properties:{topic:{type:'STRING'},mode:{type:'STRING',description:'bulletin, breaking, daily, full or detail'},story:{type:'STRING',description:'for detail: story number from the last bulletin or a few words of it'}}}}}catch(e){}
+function ancModeFromWords(t){t=String(t||'');
+  if(/مزید\s*تفصیل|تفصیل\s*(بتا|سنا)|اس\s*خبر|more\s*detail|tafseel/i.test(t))return 'detail';
+  if(/بریکنگ|breaking/i.test(t))return 'breaking';
+  if(/مکمل|بلیٹن|bulletin|فل\s*نیوز|full\s*news|اینالائز|analy[sz]|تجزیہ/i.test(t))return 'full';
+  if(/ڈیلی|daily|روزانہ/i.test(t))return 'daily';
+  return ''}
+function ancToks(t){return vncNorm(t)?String(t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>=3):[]}
+function ancSim(a,b){const A=ancToks(a),B=ancToks(b);if(!A.length||!B.length)return 0;let c=0;A.forEach(w=>{if(B.includes(w))c++});return c/Math.min(A.length,B.length)}
+const hmT=t=>{try{return new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
+async function ancArticle(link){if(!link||/news\.google\./.test(link))return'';
+  try{const h=await Promise.race([newsGetText(link),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),8000))]);
+    const d=new DOMParser().parseFromString(h,'text/html');d.querySelectorAll('script,style,nav,header,footer,aside,form').forEach(e=>e.remove());
+    const ps=[...d.querySelectorAll('article p, .story p, .content p, p')].map(p=>p.textContent.replace(/\s+/g,' ').trim()).filter(x=>x.length>60&&!/cookie|subscribe|copyright|whatsapp channel|follow us/i.test(x));
+    const seen={},out=[];ps.forEach(x=>{if(!seen[x]){seen[x]=1;out.push(x)}});return out.join(' ').slice(0,3000)}catch(e){return''}}
+async function ancItems(topic){const key=(topic||'pk').toLowerCase();const c=ANC.cache[key];if(c&&Date.now()-c.t<180000)return c.items;
+  let items=[];try{items=await newsRss(topic,40,true)}catch(e){dbg('anchor: feeds '+e)}
+  // how many outlets carry the same story (same-script word overlap) = how confirmed it is
+  items.forEach((x,i)=>{x.by=[x.source];items.forEach((y,j)=>{if(i!==j&&y.source&&!x.by.includes(y.source)&&ancSim(x.title,y.title)>=0.5)x.by.push(y.source)})});
+  const merged=[];items.forEach(x=>{if(merged.some(m=>m.by.includes(x.source)&&ancSim(m.title,x.title)>=0.5&&m.source!==x.source))return;merged.push(x)});items=merged;
+  if(items.length)ANC.cache[key]={t:Date.now(),items:items};return items}
+function ancView(x,n,long){const v={n:n,headline:x.title,source:x.source,when:x.t?newsAgo(x.t):'time not given',published:x.t?hmT(x.t):''};
+  if(x.by&&x.by.length>1)v.also_reported_by=x.by.slice(1,5);
+  if(long&&x.body)v.report=x.body.slice(0,long);return v}
+const ANC_STYLE='Speak as a professional Pakistani Urdu TV news anchor: clear, warm, natural speed, a short pause between stories, smooth transitions ("اب چلتے ہیں…", "دوسری اہم خبر…"). Say every headline in simple Urdu even if it is written in English. Name the outlet where useful and how old it is, exactly as given ("when"). Use ONLY what is given here: never invent a detail, a number, a quote or a time. If a story has no report text, give only its headline. Keep facts and your explanation apart: say "تصدیق شدہ" for what the reports say, and "تجزیہ" / "پس منظر" before your own background or meaning; never present a guess as news. No robotic list reading, no repeating. Speak it in natural parts one after another without stopping to ask in the middle. Do not open any app or page.';
+async function newsAnchor(topic,mode){const items=await ancItems(topic);
+  if(items.length<2)return null;
+  const now=Date.now();const at=hmT(now);
+  const rank=items.slice().sort((a,b)=>((b.by||[]).length-(a.by||[]).length)||(b.t-a.t));
+  let r;
+  if(mode==='breaking'){const fresh=items.filter(x=>x.t&&now-x.t<3*3600000);
+    if(!fresh.length){r={mode:'breaking',fetched_at:at,breaking:[],latest:items.slice(0,5).map((x,i)=>ancView(x,i+1,0)),
+      instructions:'There is NO new story from the last 3 hours in the feeds. Say this honestly first ("پچھلے تین گھنٹوں میں کوئی نئی بریکنگ خبر نہیں آئی") — never call an older story breaking — then offer and read the latest headlines with their real time. '+ANC_STYLE}}
+    else{const top=fresh.sort((a,b)=>((b.by||[]).length-(a.by||[]).length)||(b.t-a.t)).slice(0,6);
+      r={mode:'breaking',fetched_at:at,breaking:top.map((x,i)=>ancView(x,i+1,600)),
+        instructions:'Open with a short breaking-news line ("بریکنگ نیوز…"). For each story: what is confirmed (from the report), and what is still developing or not confirmed yet (only if only one outlet has it — say "ابھی صرف '+'<outlet>'+' نے یہ خبر دی ہے"). Newest first. End by asking if he wants more on any one. '+ANC_STYLE}}}
+  else if(mode==='daily'){const list=items.slice(0,15);const det=rank.slice(0,4);
+    r={mode:'daily',fetched_at:at,headlines:list.map((x,i)=>ancView(x,i+1,0)),short_explanations:det.map(x=>ancView(x,items.indexOf(x)+1,350)),
+      instructions:'Daily headlines: short intro, then all the headlines (10-15) one by one, then a short explanation (2-3 sentences each) of the stories in short_explanations, then a one-line sign-off asking which story he wants in detail. '+ANC_STYLE}}
+  else{const full=mode==='full';const list=items.slice(0,full?10:8);const det=rank.slice(0,full?5:3);
+    if(full)await Promise.all(det.map(async x=>{if(!x.body||x.body.length<400){const a=await ancArticle(x.link);if(a&&a.length>(x.body||'').length)x.body=a}}));
+    r={mode:full?'full':'bulletin',fetched_at:at,headlines:list.map((x,i)=>ancView(x,i+1,0)),top_stories:det.map(x=>ancView(x,items.indexOf(x)+1,full?1800:600)),
+      instructions:'Deliver a complete news bulletin in this order: 1) intro like "السلام علیکم! آپ سن رہے ہیں Mayra AI کی تازہ نیوز اپ ڈیٹ۔ آئیے آپ کو آج کی اہم خبروں سے آگاہ کرتے ہیں۔" (say it in your own fresh words each time); 2) the headlines; 3) the top_stories one by one — what happened, where, when, who is involved, the latest confirmed development (only from "report"); 4) '+(full?'a fuller analysis: background and why it matters for Pakistan / ordinary people, clearly marked as تجزیہ;':'a short "why it matters" line for the biggest story, marked as تجزیہ;')+' 5) a short recap; 6) an anchor sign-off and ask which story he wants in more detail. '+ANC_STYLE}}
+  ANC.last={at:now,items:items.slice(0,15)};
+  dbg('anchor: '+r.mode+' prepared from '+items.length+' stories ('+(topic||'Pakistan')+')');return r}
+async function newsDetail(story){const L=ANC.last;if(!L||!L.items.length)return{error:'no bulletin yet',message:'There was no news read in this talk yet. Ask which news he means, or call news_headlines first.'};
+  let x=null;const n=parseInt(String(story||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)),10);
+  if(n>=1&&n<=L.items.length)x=L.items[n-1];
+  if(!x){const STOP=/^(خبر|خبریں|تفصیل|مزید|بتاؤ|بتائیں|سناؤ|والی|والا|تازہ|اور|کے|بارے|news|detail|more|about|this|that|the)$/i;
+    const q=(String(story||'')+' '+HEARD.l.filter(e=>Date.now()-e.t<15000).map(e=>e.x).join(' ')).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>=3&&!STOP.test(w));
+    let best=0,tie=false;L.items.forEach(y=>{const T=ancToks(y.title);const sc=q.filter(w=>T.includes(w)).length;if(sc>best){best=sc;x=y;tie=false}else if(sc===best&&sc>0&&ancSim(x.title,y.title)<0.5)tie=true});
+    if(best<1||tie)x=null}
+  if(!x)x=(ANC.lastTold&&L.items.find(y=>y.title===ANC.lastTold))||null;
+  if(!x)return{status:'ask_user',stories:L.items.slice(0,10).map((y,i)=>({n:i+1,headline:y.title})),message:'Ask him in one short line which story he means (say 2-3 headlines).'};
+  if(!x.body||x.body.length<500){const a=await ancArticle(x.link);if(a&&a.length>(x.body||'').length)x.body=a}
+  const same=L.items.filter(y=>y!==x&&ancSim(x.title,y.title)>=0.5).map(y=>({source:y.source,headline:y.title,report:(y.body||'').slice(0,500)}));
+  ANC.lastTold=x.title;
+  return{mode:'detail',story:ancView(x,L.items.indexOf(x)+1,3000),other_outlets:same,fetched_at:hmT(L.at),
+    instructions:x.body?'Explain this story in detail as a news anchor: what happened, where, when, who is involved, the latest confirmed development — only from "report" and other_outlets. Then a short background marked as تجزیہ. If outlets differ, say so. '+ANC_STYLE:'Only the headline of this story is available (no report text came with it). Say so honestly, read the headline with its time, and do not invent details. '+ANC_STYLE}}
+const _toolANC=tool;
+tool=async function(n,a){
+  if(n!=='news_headlines')return _toolANC.apply(this,arguments);
+  a=Object.assign({},a||{});let mode=String(a.mode||'').toLowerCase().trim();const lastH=HEARD.l.filter(e=>Date.now()-e.t<12000).map(e=>e.x).join(' ');const said=lastH;
+  const fromWords=ancModeFromWords(said);if(!mode||(fromWords&&fromWords!=='detail'&&mode==='bulletin'))mode=fromWords||mode||'bulletin';
+  if(fromWords==='detail'||mode==='detail'){const r=await newsDetail(a.story);dbg('anchor: detail '+(r.story?'"'+String(r.story.headline).slice(0,50)+'"':(r.status||r.error)));return r}
+  if(!/^(bulletin|breaking|daily|full)$/.test(mode))mode='bulletin';
+  let topic=String(a.topic||'').trim();
+  let r=null;try{r=await newsAnchor(topic,mode)}catch(e){dbg('anchor: '+e)}
+  if(r)return r;
+  dbg('anchor: feeds gave too little — the plain news search');return _toolANC.apply(this,arguments)};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){

@@ -114,6 +114,18 @@ public class MayraAccessService extends AccessibilityService {
         return x.length() > 80 ? x.substring(0, 80) : x;
     }
 
+    // (2026-12-04) which app is in front — cheap (no tree walk), for Mayra's "where is he now"
+    static String frontPkg() {
+        MayraAccessService s = instance;
+        if (s == null) return null;
+        try {
+            AccessibilityNodeInfo a = s.getRootInActiveWindow();
+            if (a == null) return "";
+            CharSequence p = a.getPackageName();
+            return p == null ? "" : p.toString();
+        } catch (Exception e) { return ""; }
+    }
+
     static JSONArray readScreen() {
         MayraAccessService s = instance;
         if (s == null) return null;

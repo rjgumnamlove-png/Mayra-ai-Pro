@@ -532,6 +532,15 @@ public class MayraAccessPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void frontApp(PluginCall call) {
+        String p = MayraAccessService.frontPkg();
+        if (p == null) { call.reject("not enabled"); return; }
+        JSObject o = new JSObject();
+        o.put("app", p);
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void waVoiceState(PluginCall call) {
         JSObject o = new JSObject();
         o.put("holding", MayraAccessService.holding);
