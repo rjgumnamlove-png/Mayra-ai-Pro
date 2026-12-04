@@ -6352,7 +6352,7 @@ async function vnFinishRec(MA,send){
 async function vnSendLocked(MA){
   /* (2026-12-04) three tries: by label, then by the Send button's place on the screen; WhatsApp must be in front */
   for(let round=0;round<3;round++){
-    let m=null;try{m=await getMap(MA)}catch(e){}
+    let m=null;if(round>0){try{m=await getMap(MA)}catch(e){}}   /* (2026-12-04) first try taps Send at once — no screen read before it */
     if(m&&m.app&&!/whatsapp/.test(m.app)){dbg('voice note: WhatsApp is not in front ('+m.app+') — cannot press Send');VN.sendGone=m.app;return false}
     if(round===0){try{await MA.uiClick({label:'Send'})}catch(e){}}
     else{const it=(m&&m.items)||[];const b=it.filter(x=>/^(send|بھیجیں|ارسال)$/i.test(String(x.desc||x.text||'').trim())).pop();
@@ -6475,6 +6475,10 @@ function vnPlayPcm(t){return new Promise(function(done){
   try{const bin=atob(t.b64),n=bin.length>>1,buf=ctx.createBuffer(1,n,t.rate),ch=buf.getChannelData(0);
     let pk=0;for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;ch[i]=v/32768;const q=Math.abs(ch[i]);if(q>pk)pk=q}
     if(pk>0.01){const g=0.89/pk;for(let i=0;i<n;i++)ch[i]*=g}                       // even level, no clipping
+    // (2026-12-04) the silent tail of the prepared voice was recorded too (3-4 s of nothing before Send): cut it
+    let s0=0,s1=n;{const th=0.035,W=Math.round(t.rate*0.02);let e=n;while(e>W){let q=0;for(let j=e-W;j<e;j++){const v=Math.abs(ch[j]);if(v>q)q=v}if(q>th)break;e-=W}s1=Math.min(n,e+Math.round(t.rate*0.22));
+      let b=0;while(b<s1-W){let q=0;for(let j=b;j<b+W;j++){const v=Math.abs(ch[j]);if(v>q)q=v}if(q>th)break;b+=W}s0=Math.max(0,b-Math.round(t.rate*0.08))}
+    const playDur=(s1-s0)/t.rate;
     // made for a phone speaker heard by WhatsApp's mic: no boomy lows (a small speaker rattles on them), a little more
     // "presence" so the words stay clear, and a gentle compressor so soft syllables are not lost
     const src=ctx.createBufferSource();src.buffer=buf;
@@ -6486,7 +6490,7 @@ function vnPlayPcm(t){return new Promise(function(done){
     const out=ctx.createGain();out.gain.value=1.25;
     const lim=ctx.createDynamicsCompressor();lim.threshold.value=-2;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.001;lim.release.value=0.05;
     src.connect(hp);hp.connect(mud);mud.connect(pres);pres.connect(air);air.connect(comp);comp.connect(out);out.connect(lim);lim.connect(ctx.destination);
-    const go=()=>{src.start(ctx.currentTime+0.05);VN.aud=Date.now();setTimeout(done,buf.duration*1000+650)};
+    const go=()=>{src.start(ctx.currentTime+0.05,s0/t.rate,playDur);VN.aud=Date.now();setTimeout(done,playDur*1000+250)};
     if(ctx.state!=='running')ctx.resume().then(go,go);else go()}catch(e){dbg('voice note: could not play the prepared voice '+e);done()}})}
 const _playVNT=play;
 play=function(u){if(VNT.active)return;return _playVNT.apply(this,arguments)};   // nothing from the live talk goes into the recording
@@ -7172,6 +7176,8 @@ function sngStyle(mood,tempo){const m=String(mood||'').toLowerCase(),t=String(te
     /classic|ghazal|qawwal|کلاسیک|غزل/.test(m)?'CLASSICAL: slow and graceful, long held notes with a gentle waver at the end, glide smoothly from one note to the next':
     'ROMANTIC: soft, sweet and warm, like singing close to the one you love, gentle rise and fall, hold the last word of each line';
   if(/slow/.test(t))st+='; tempo slow';else if(/fast/.test(t))st+='; tempo fast but every word clear';
+  // (2026-12-04) his instruction for singing, word for word
+  st+='. CRITICAL: never sound monotonous, robotic, or like you are reciting a lesson; avoid flat delivery at all costs. Sound like an emotional, expressive person singing naturally, with fluid pitch changes that reflect the true feeling of the lyrics. Every line must feel alive and personal.';
   return st}
 const _toolSNG=tool;
 tool=async function(n,a){
@@ -7434,7 +7440,8 @@ sysExtra=function(){return _sxSEEN.apply(this,arguments)+' NEWS: every time he a
 async function newsGetText(u){
   try{const H=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CapacitorHttp;
     if(NATIVE&&H&&H.get){const r=await H.get({url:u,responseType:'text',connectTimeout:8000,readTimeout:8000,headers:{'User-Agent':'Mozilla/5.0 (Linux; Android 14) Mobile'}});
-      if(r&&r.status>=200&&r.status<400&&r.data)return typeof r.data==='string'?r.data:String(r.data)}}catch(e){dbg('news feed native: '+e)}
+      if(r&&r.status>=200&&r.status<400&&r.data)return typeof r.data==='string'?r.data:String(r.data);
+      throw new Error('HTTP '+(r&&r.status)+(r&&!r.data?' (empty)':''))}}catch(e){if(NATIVE)throw e;dbg('news feed native: '+e)}
   const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);return await r.text()}
 function newsAgo(t){const m=Math.round((Date.now()-t)/60000);if(!(m>=0))return'';if(m<2)return'just now';if(m<60)return m+' minutes ago';const h=Math.round(m/60);return h<24?(h+(h===1?' hour ago':' hours ago')):'yesterday'}
 function newsStrip(h){h=String(h||'');if(!h)return'';if(/</.test(h)){try{const d=new DOMParser().parseFromString('<div>'+h+'</div>','text/html');d.querySelectorAll('script,style,figure,figcaption,a[href*="news.google"]').forEach(e=>e.remove());h=d.body.textContent||''}catch(e){h=h.replace(/<[^>]+>/g,' ')}}
@@ -7453,20 +7460,42 @@ const NEWS_OUT=[
   {re:/geo|جیو|جیئو/i,name:'Geo',urls:['https://www.geo.tv/rss/1/0','https://news.google.com/rss/search?q='+encodeURIComponent('site:urdu.geo.tv when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en','https://news.google.com/rss/search?q='+encodeURIComponent('site:geo.tv when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en']},
   {re:/\bary\b|اے\s*آر\s*وائی|اے\s*ار\s*وائی|اری\s*نیوز/i,name:'ARY',urls:['https://urdu.arynews.tv/feed/','https://arynews.tv/feed/']},
   {re:/bbc|بی\s*بی\s*سی/i,name:'BBC',urls:['https://feeds.bbci.co.uk/urdu/rss.xml']},
+  {re:/tribune|ٹریبیون/i,name:'Express Tribune',urls:['https://tribune.com.pk/feed/home']},
   {re:/express|ایکسپریس/i,name:'Express',urls:['https://www.express.pk/feed/']},
+  {re:/urdu\s*point|اردو\s*پوائنٹ/i,name:'UrduPoint',urls:['https://www.urdupoint.com/rss/urdupoint-imp.rss','https://www.urdupoint.com/rss/urdupoint.rss','https://www.urdupoint.com/rss/urdupoint-national.rss']},
+  {re:/independent|انڈیپنڈنٹ|انڈی\s*پینڈنٹ/i,name:'Independent Urdu',urls:['https://independenturdu.com/rss.xml']},
+  {re:/khabrain|خبریں\s*اخبار|روزنامہ\s*خبریں|ڈیلی\s*خبریں/i,name:'Daily Khabrain',urls:['https://dailykhabrain.com.pk/feed']},
+  {re:/24\s*news|24\s*urdu|ٹوئنٹی\s*فور|چوبیس\s*نیوز/i,name:'24 News',urls:['https://24urdu.com/rss/world']},
+  {re:/business\s*recorder|بزنس\s*ریکارڈر/i,name:'Business Recorder',urls:['https://www.brecorder.com/feeds/latest-news']},
   {re:/dawn|ڈان/i,name:'Dawn',urls:['https://www.dawn.com/feeds/home']}];
-const NEWS_TRUST=/geo|ary|dawn|express|samaa|dunya|bbc|tribune|the news|jang|aaj|92\s*news|reuters|al\s*jazeera|arab news|radio pakistan|ptv|business recorder|the nation|nation\.com|associated press|\bap\b|afp|urdu news|independent urdu|voa/i;
+const NEWS_TRUST=/urdupoint|urdu point|independent|khabrain|خبریں|24 news|24urdu|brecorder|geo|ary|dawn|express|samaa|dunya|bbc|tribune|the news|jang|aaj|92\s*news|reuters|al\s*jazeera|arab news|radio pakistan|ptv|business recorder|the nation|nation\.com|associated press|\bap\b|afp|urdu news|independent urdu|voa/i;
 function newsOutlet(topic){return NEWS_OUT.find(o=>o.re.test(topic||''))||null}
 function newsFeeds(topic){const q=encodeURIComponent;topic=String(topic||'');const world=/world|dunya\b|دنیا|international|عالمی/i.test(topic),saudi=/saudi|سعودی|ksa|riyadh/i.test(topic);
   const o=newsOutlet(topic);if(o)return o.urls;
   if(saudi)return['https://news.google.com/rss/search?q='+q('Saudi Arabia when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en','https://news.google.com/rss?hl=ar&gl=SA&ceid=SA:ar'];
-  if(world)return['https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-PK&gl=PK&ceid=PK:en','https://feeds.bbci.co.uk/urdu/rss.xml'];
+  if(world)return['https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-PK&gl=PK&ceid=PK:en','https://feeds.bbci.co.uk/urdu/rss.xml','https://www.urdupoint.com/rss/urdupoint-int.rss','https://24urdu.com/rss/world'];
+  if(/business|بزنس|کاروبار|معیشت|economy|ڈالر|سونا|stock|اسٹاک/i.test(topic))return['https://www.urdupoint.com/rss/urdupoint-business.rss','https://www.brecorder.com/feeds/latest-news','https://news.google.com/rss/search?q='+q('Pakistan economy when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en'];
   const plain=topic.replace(/pakistan|پاکستان|today|aaj|آج|latest|تازہ|taza|news|khabar|خبریں|خبر|headlines?|ہیڈ\s*لائنز?|سرخیاں|کی|ki/gi,'').trim();
-  const base=['https://news.google.com/rss?hl=en-PK&gl=PK&ceid=PK:en','https://urdu.arynews.tv/feed/','https://www.express.pk/feed/','https://feeds.bbci.co.uk/urdu/rss.xml','https://www.geo.tv/rss/1/0'];
+  const base=['https://news.google.com/rss?hl=en-PK&gl=PK&ceid=PK:en','https://urdu.arynews.tv/feed/','https://www.express.pk/feed/','https://feeds.bbci.co.uk/urdu/rss.xml','https://www.geo.tv/rss/1/0',
+    'https://www.urdupoint.com/rss/urdupoint-imp.rss','https://independenturdu.com/rss.xml','https://dailykhabrain.com.pk/feed','https://tribune.com.pk/feed/home'];
   if(plain.length>=2)return['https://news.google.com/rss/search?q='+q(plain+' when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en'].concat(base.slice(0,2));
   return base}
+const NHEALTH={};try{Object.assign(NHEALTH,JSON.parse(localStorage.getItem('mayra_news_health')||'{}'))}catch(e){}
+function nhSave(){try{localStorage.setItem('mayra_news_health',JSON.stringify(NHEALTH))}catch(e){}}
+function nhHost(u){try{const x=new URL(u);return x.hostname.replace(/^www\./,'')+(/urdupoint|google/.test(x.hostname)?x.pathname.replace(/^\/rss\//,'/').slice(0,30):'')}catch(e){return u.slice(0,40)}}
+function nhNote(u,ok,info){const k=nhHost(u),h=NHEALTH[k]||{fails:0,ok:0,said:0};
+  if(ok){h.fails=0;h.ok++;h.last=Date.now();h.rest=0}else{h.fails++;if(h.fails>=3){h.rest=Date.now()+6*3600000}}
+  NHEALTH[k]=h;nhSave();
+  if(Date.now()-(h.said||0)>3600000||(!ok&&h.fails<=3)){h.said=Date.now();dbg('news source '+(ok?'✓ ':'✗ ')+k+' — '+info+(!ok&&h.fails>=3?' (failed 3 times: resting for 6 hours, other sources are used)':''))}}
+async function newsOne(u){const h=NHEALTH[nhHost(u)];if(h&&h.rest&&Date.now()<h.rest)return[];
+  try{const x=await Promise.race([newsGetText(u),new Promise((_,r)=>setTimeout(()=>r(new Error('no answer in 12 s')),12000))]);
+    if(!/<(rss|feed|rdf)[\s>]/i.test(String(x).slice(0,2000)))throw new Error('not a news feed (no RSS/XML)');
+    const it=newsParse(x);if(!it.length)throw new Error('feed opened but no news items');
+    const ur=it.filter(i=>/[\u0600-\u06ff]/.test(i.title)).length,nw=it.reduce((m,i)=>Math.max(m,i.t||0),0),lk=it.filter(i=>/^https?:/.test(i.link||'')).length;
+    nhNote(u,true,it.length+' items, '+(ur?ur+' in Urdu':'English')+', newest '+(nw?newsAgo(nw):'no date')+', links '+lk+'/'+it.length+', publisher "'+(it[0].source||'?')+'"');return it}
+  catch(e){nhNote(u,false,String(e&&e.message||e).slice(0,80));return[]}}
 async function newsRss(topic,lim,raw){const urls=newsFeeds(topic);let all=[];
-  const res=await Promise.all(urls.map(u=>Promise.race([newsGetText(u).then(x=>newsParse(x)),new Promise(r=>setTimeout(()=>r([]),12000))]).catch(e=>{dbg('news feed failed: '+u.slice(0,60)+' '+e);return[]})));
+  const res=await Promise.all(urls.map(u=>newsOne(u)));
   res.forEach(a=>all=all.concat(a));
   const seen={},fresh=[];const now=Date.now();
   all.sort((a,b)=>b.t-a.t).forEach(x=>{const k=x.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'').slice(0,40);if(seen[k])return;seen[k]=1;
@@ -7494,6 +7523,7 @@ newsFetch=async function(topic){topic=String(topic||'').trim();const key='rss|'+
 const HEARD={l:[]};
 const _capVW=cap;
 cap=function(role,text){try{if(role==='You'&&text)HEARD.l.push({t:Date.now(),x:String(text)});HEARD.l=HEARD.l.filter(e=>Date.now()-e.t<60000)}catch(e){}return _capVW.apply(this,arguments)};
+const _saveTurnHD=saveTurn;saveTurn=function(){try{HEARD.mAt=Date.now()}catch(e){}return _saveTurnHD.apply(this,arguments)};   // his newest words = after her last finished reply
 function heardRecent(ms){const n=Date.now();return HEARD.l.filter(e=>n-e.t<(ms||45000)).map(e=>e.x).join(' ')}
 const VW_VOICE=/voice|وائس|وائیس|آواز\s*میں|آواز\s*والا|اواز\s*میں|vn\b|وی\s*این|ریکارڈ\s*کر/i,VW_TEXT=/\btext\b|ٹیکسٹ|لکھ\s*کر|لکھ\s*دو|میسج\s*لکھ|type\s*kar|ٹائپ/i;
 const _toolVW=tool;
@@ -7585,6 +7615,7 @@ function vncTrim(chunks,tx,msg){let n=0;chunks.forEach(c=>n+=c.byteLength>>1);co
     if(ce-cs>=25){a=cs*FR;b=Math.min(n,ce*FR+FR);how='cut '+(a/24000).toFixed(1)+'s–'+(b/24000).toFixed(1)+'s of '+(n/24000).toFixed(1)+'s'}}
   // leading/trailing silence off too (WhatsApp would record it)
   while(a<b-2400){let q=true;for(let j=a;j<a+480&&j<b;j++)if(Math.abs(pcm[j])>900){q=false;break}if(!q)break;a+=480}
+  while(b>a+2400){let q=true;for(let j=b-480;j<b;j++)if(Math.abs(pcm[j])>900){q=false;break}if(!q)break;b-=480}b=Math.min(n,b+4800);   // (2026-12-04) silent end off too, 0.2 s kept
   const out=pcm.slice(Math.max(0,a-2400),b);   // 0.1 s of air before the first word
   const bytes=new Uint8Array(out.buffer);const parts=[];for(let i=0;i<bytes.length;i+=9600)parts.push(bytes.slice(i,Math.min(bytes.length,i+9600)));
   return{parts:parts,how:how,span:sp}}
@@ -7620,10 +7651,11 @@ cleanup=function(){try{vncReset()}catch(e){}return _cleanupVC.apply(this,argumen
    detail ("is khabar ki mazeed tafseel"). */
 const ANC={cache:{},last:null};
 try{const d=TOOLS[0].functionDeclarations.find(x=>x.name==='news_headlines');if(d){
-  d.description='The newest news, fetched in the background (nothing opens on the screen) — you then present it as a professional Pakistani Urdu news anchor. Call it EVERY time he asks for news (taza khabrein, breaking news, headlines, bulletin, "news analyze karo", "is khabar ki tafseel"), even if you read news a minute ago. mode: bulletin (default: "aaj ki taza khabrein"), breaking ("breaking news"), daily ("daily headlines"), full ("mukammal bulletin", "full news analyze"), detail ("is khabar ki mazeed tafseel" — set story to the number or a few words of the story). topic: empty = Pakistan, or "world", "saudi", "sports", "business", a channel (Geo, ARY, BBC, Express, Dawn) or any subject.';
-  d.parameters={type:'OBJECT',properties:{topic:{type:'STRING'},mode:{type:'STRING',description:'bulletin, breaking, daily, full or detail'},story:{type:'STRING',description:'for detail: story number from the last bulletin or a few words of it'}}}}}catch(e){}
+  d.description='The newest news, fetched in the background (nothing opens on the screen) — you then present it as a professional Pakistani Urdu news anchor. Call it EVERY time he asks for news (taza khabrein, breaking news, headlines, bulletin, "news analyze karo", "is khabar ki tafseel"), even if you read news a minute ago. mode: bulletin (default: "aaj ki taza khabrein"), breaking ("breaking news"), daily ("daily headlines"), full ("mukammal bulletin", "full news analyze"), detail ("is khabar ki mazeed tafseel", "poori khabar sunao" — set story to the number or a few words of the story), analysis ("is khabar ka tajzia karo", "is ke peeche kya wajoohat", "Pakistan par kya asar"). topic: empty = Pakistan, or "world", "saudi", "sports", "business", a channel (Geo, ARY, BBC, Express, Dawn) or any subject.';
+  d.parameters={type:'OBJECT',properties:{topic:{type:'STRING'},mode:{type:'STRING',description:'bulletin, breaking, daily, full, detail or analysis'},story:{type:'STRING',description:'for detail: story number from the last bulletin or a few words of it'}}}}}catch(e){}
 function ancModeFromWords(t){t=String(t||'');
-  if(/مزید\s*تفصیل|تفصیل\s*(بتا|سنا)|اس\s*خبر|more\s*detail|tafseel/i.test(t))return 'detail';
+  if(/(اس|یہ)\s*(خبر|واقعے|واقعہ)\S*\s*(کا|کی)?\s*(تجزیہ|تجزیے)|وجوہات|وجہ\s*کیا|پیچھے\s*کیا|اثرات|کیا\s*اثر|اثر\s*پڑے|analy[sz]e\s*(this|it)|why\s*did/i.test(t))return 'analysis';
+  if(/مزید\s*تفصیل|تفصیل\s*(بتا|سنا)|اس\s*خبر|پوری\s*خبر|مکمل\s*خبر\s*(سنا|بتا)|more\s*detail|tafseel|full\s*story/i.test(t))return 'detail';
   if(/بریکنگ|breaking/i.test(t))return 'breaking';
   if(/مکمل|بلیٹن|bulletin|فل\s*نیوز|full\s*news|اینالائز|analy[sz]|تجزیہ/i.test(t))return 'full';
   if(/ڈیلی|daily|روزانہ/i.test(t))return 'daily';
@@ -7635,7 +7667,9 @@ async function ancArticle(link){if(!link||/news\.google\./.test(link))return'';
   try{const h=await Promise.race([newsGetText(link),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),8000))]);
     const d=new DOMParser().parseFromString(h,'text/html');d.querySelectorAll('script,style,nav,header,footer,aside,form').forEach(e=>e.remove());
     const ps=[...d.querySelectorAll('article p, .story p, .content p, p')].map(p=>p.textContent.replace(/\s+/g,' ').trim()).filter(x=>x.length>60&&!/cookie|subscribe|copyright|whatsapp channel|follow us/i.test(x));
-    const seen={},out=[];ps.forEach(x=>{if(!seen[x]){seen[x]=1;out.push(x)}});return out.join(' ').slice(0,3000)}catch(e){return''}}
+    const seen={},out=[];ps.forEach(x=>{if(!seen[x]){seen[x]=1;out.push(x)}});const txt=out.join(' ').slice(0,3500);
+    dbg('news article '+(txt.length>300?'✓ read '+txt.length+' letters':'✗ too little text (closed, paywall or app-only page)')+' — '+nhHost(link));return txt.length>300?txt:''}
+  catch(e){dbg('news article ✗ '+nhHost(link)+' — '+String(e&&e.message||e).slice(0,60));return''}}
 async function ancItems(topic){const key=(topic||'pk').toLowerCase();const c=ANC.cache[key];if(c&&Date.now()-c.t<180000)return c.items;
   let items=[];try{items=await newsRss(topic,40,true)}catch(e){dbg('anchor: feeds '+e)}
   // how many outlets carry the same story (same-script word overlap) = how confirmed it is
@@ -7644,8 +7678,8 @@ async function ancItems(topic){const key=(topic||'pk').toLowerCase();const c=ANC
   if(items.length)ANC.cache[key]={t:Date.now(),items:items};return items}
 function ancView(x,n,long){const v={n:n,headline:x.title,source:x.source,when:x.t?newsAgo(x.t):'time not given',published:x.t?hmT(x.t):''};
   if(x.by&&x.by.length>1)v.also_reported_by=x.by.slice(1,5);
-  if(long&&x.body)v.report=x.body.slice(0,long);return v}
-const ANC_STYLE='Speak as a professional Pakistani Urdu TV news anchor: clear, warm, natural speed, a short pause between stories, smooth transitions ("اب چلتے ہیں…", "دوسری اہم خبر…"). Say every headline in simple Urdu even if it is written in English. Name the outlet where useful and how old it is, exactly as given ("when"). Use ONLY what is given here: never invent a detail, a number, a quote or a time. If a story has no report text, give only its headline. Keep facts and your explanation apart: say "تصدیق شدہ" for what the reports say, and "تجزیہ" / "پس منظر" before your own background or meaning; never present a guess as news. No robotic list reading, no repeating. Speak it in natural parts one after another without stopping to ask in the middle. Do not open any app or page.';
+  if(long&&x.body)v.report=x.body.slice(0,long);if(long&&x.link)v.link=x.link;return v}
+const ANC_STYLE='Speak as a professional Pakistani Urdu TV news anchor: clear, warm, natural speed, a short pause between stories, smooth transitions ("اب چلتے ہیں…", "دوسری اہم خبر…"). Say every headline in simple Urdu even if it is written in English; never just read a raw description — retell it, and explain a difficult word in a few simple words. Name the outlet where useful and how old it is, exactly as given ("when"). Use ONLY what is given here: never invent a detail, a number, a quote or a time. If a story has no report text, give only its headline. Keep facts and your explanation apart: say "تصدیق شدہ" for what the reports say, and "تجزیہ" / "پس منظر" before your own background or meaning; never present a guess as news. No robotic list reading, no repeating. Speak it in natural parts one after another without stopping to ask in the middle. Do not open any app or page.';
 async function newsAnchor(topic,mode){const items=await ancItems(topic);
   if(items.length<2)return null;
   const now=Date.now();const at=hmT(now);
@@ -7666,7 +7700,17 @@ async function newsAnchor(topic,mode){const items=await ancItems(topic);
       instructions:'Deliver a complete news bulletin in this order: 1) intro like "السلام علیکم! آپ سن رہے ہیں Mayra AI کی تازہ نیوز اپ ڈیٹ۔ آئیے آپ کو آج کی اہم خبروں سے آگاہ کرتے ہیں۔" (say it in your own fresh words each time); 2) the headlines; 3) the top_stories one by one — what happened, where, when, who is involved, the latest confirmed development (only from "report"); 4) '+(full?'a fuller analysis: background and why it matters for Pakistan / ordinary people, clearly marked as تجزیہ;':'a short "why it matters" line for the biggest story, marked as تجزیہ;')+' 5) a short recap; 6) an anchor sign-off and ask which story he wants in more detail. '+ANC_STYLE}}
   ANC.last={at:now,items:items.slice(0,15)};
   dbg('anchor: '+r.mode+' prepared from '+items.length+' stories ('+(topic||'Pakistan')+')');return r}
-async function newsDetail(story){const L=ANC.last;if(!L||!L.items.length)return{error:'no bulletin yet',message:'There was no news read in this talk yet. Ask which news he means, or call news_headlines first.'};
+async function ancReports(x,L){   // the story's own article + the same story from other outlets (only what their pages really say)
+  if(!x.body||x.body.length<500){const a=await ancArticle(x.link);if(a&&a.length>(x.body||'').length)x.body=a}
+  const pool=(ANC.cache[Object.keys(ANC.cache)[0]]||{items:[]}).items.concat(L.items);const seen={};seen[x.title]=1;
+  const same=pool.filter(y=>{if(seen[y.title]||y.source===x.source)return false;seen[y.title]=1;return ancSim(x.title,y.title)>=0.45||(x.body&&y.title&&ancSim(x.body.slice(0,400),y.title)>=0.6)}).slice(0,3);
+  await Promise.all(same.map(async y=>{if(!y.body||y.body.length<500){const a=await ancArticle(y.link);if(a&&a.length>(y.body||'').length)y.body=a}}));
+  return same.map(y=>({source:y.source,headline:y.title,published:y.t?hmT(y.t):'',when:y.t?newsAgo(y.t):'',link:y.link||'',report:(y.body||'').slice(0,1500)}))}
+async function newsAnalysis(story){const L=ANC.last;if(!L||!L.items.length)return{error:'no news yet',message:'No news was read in this talk yet. Ask which news he means, or call news_headlines first.'};
+  const d=await newsDetail(story,true);if(!d||!d.story)return d;
+  return{mode:'analysis',story:d.story,other_outlets:d.other_outlets,fetched_at:d.fetched_at,
+    instructions:'Give a balanced, detailed analysis of this story in three clearly separate parts, saying the heading of each part aloud: (1) "تصدیق شدہ حقائق" — only what the reports below actually say; if two or more outlets report the same point, say so by name. (2) "ادارے کا دعویٰ" — anything only one outlet says, always with its name ("'+'<outlet> کے مطابق'+'…"); never say another outlet confirmed it unless its report here really says it. (3) "میرا کا تجزیہ" — the likely causes, what it can mean for Pakistan and ordinary people, what to watch next; clearly your own view, careful, no invented numbers, names or events. Explain difficult words in simple Urdu. If the reports are thin, say that the analysis is limited. '+ANC_STYLE}}
+async function newsDetail(story,quiet){const L=ANC.last;if(!L||!L.items.length)return{error:'no bulletin yet',message:'There was no news read in this talk yet. Ask which news he means, or call news_headlines first.'};
   let x=null;const n=parseInt(String(story||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)),10);
   if(n>=1&&n<=L.items.length)x=L.items[n-1];
   if(!x){const STOP=/^(خبر|خبریں|تفصیل|مزید|بتاؤ|بتائیں|سناؤ|والی|والا|تازہ|اور|کے|بارے|news|detail|more|about|this|that|the)$/i;
@@ -7675,22 +7719,47 @@ async function newsDetail(story){const L=ANC.last;if(!L||!L.items.length)return{
     if(best<1||tie)x=null}
   if(!x)x=(ANC.lastTold&&L.items.find(y=>y.title===ANC.lastTold))||null;
   if(!x)return{status:'ask_user',stories:L.items.slice(0,10).map((y,i)=>({n:i+1,headline:y.title})),message:'Ask him in one short line which story he means (say 2-3 headlines).'};
-  if(!x.body||x.body.length<500){const a=await ancArticle(x.link);if(a&&a.length>(x.body||'').length)x.body=a}
-  const same=L.items.filter(y=>y!==x&&ancSim(x.title,y.title)>=0.5).map(y=>({source:y.source,headline:y.title,report:(y.body||'').slice(0,500)}));
+  const same=await ancReports(x,L);
   ANC.lastTold=x.title;
+  if(!x.body&&same.some(y=>y.report))dbg('news: "'+x.title.slice(0,40)+'" had only a headline — details taken from '+same.filter(y=>y.report).map(y=>y.source).join(', '));
   return{mode:'detail',story:ancView(x,L.items.indexOf(x)+1,3000),other_outlets:same,fetched_at:hmT(L.at),
-    instructions:x.body?'Explain this story in detail as a news anchor: what happened, where, when, who is involved, the latest confirmed development — only from "report" and other_outlets. Then a short background marked as تجزیہ. If outlets differ, say so. '+ANC_STYLE:'Only the headline of this story is available (no report text came with it). Say so honestly, read the headline with its time, and do not invent details. '+ANC_STYLE}}
+    instructions:(x.body||same.some(y=>y.report))?'Tell the full story as a news anchor, in clear sections: what happened; where and when; who is involved; important statements (who said what — only quotes that are in the reports); background and context; the latest development. Use only "report" and other_outlets; name which outlet each extra detail comes from, and if outlets differ, say so. Do not read the report word for word: retell it in natural, easy Urdu and explain difficult words. Then a short background marked as تجزیہ. '+ANC_STYLE:'Only the headline of this story is available — its page could not be read and no other outlet has it. Say so honestly, read the headline with its time, and do not invent details. '+ANC_STYLE}}
 const _toolANC=tool;
 tool=async function(n,a){
   if(n!=='news_headlines')return _toolANC.apply(this,arguments);
-  a=Object.assign({},a||{});let mode=String(a.mode||'').toLowerCase().trim();const lastH=HEARD.l.filter(e=>Date.now()-e.t<12000).map(e=>e.x).join(' ');const said=lastH;
+  a=Object.assign({},a||{});let mode=String(a.mode||'').toLowerCase().trim();const lastH=HEARD.l.filter(e=>Date.now()-e.t<20000&&e.t>=(HEARD.mAt||0)).map(e=>e.x).join(' ');   /* only his newest words, after her last reply */const said=lastH;
   const fromWords=ancModeFromWords(said);if(!mode||(fromWords&&fromWords!=='detail'&&mode==='bulletin'))mode=fromWords||mode||'bulletin';
+  if(fromWords==='analysis'||mode==='analysis'){const r=await newsAnalysis(a.story);dbg('anchor: analysis '+(r.story?'"'+String(r.story.headline).slice(0,50)+'"':(r.status||r.error)));return r}
   if(fromWords==='detail'||mode==='detail'){const r=await newsDetail(a.story);dbg('anchor: detail '+(r.story?'"'+String(r.story.headline).slice(0,50)+'"':(r.status||r.error)));return r}
+  if(/headline|سرخی|heading/i.test(mode))mode='daily';
   if(!/^(bulletin|breaking|daily|full)$/.test(mode))mode='bulletin';
   let topic=String(a.topic||'').trim();
   let r=null;try{r=await newsAnchor(topic,mode)}catch(e){dbg('anchor: '+e)}
   if(r)return r;
   dbg('anchor: feeds gave too little — the plain news search');return _toolANC.apply(this,arguments)};
+/* LANGGREET (2026-12-04): the language chosen in Settings is the language she greets and talks in (Hindi, Bangla,
+   Nepali, Arabic, English, Pashto...). App notes no longer say "in Urdu" / "Pakistani Urdu" when another language is
+   chosen. And greetings are natural: no rote "پھر سے آ گئے / اتنی جلدی واپس" when he closes and opens again. */
+function appLangName(){try{const k=(typeof spkLang==='function')?spkLang():'';if(k&&SPK_L[k])return SPK_L[k][0]+' ('+SPK_L[k][1]+')';
+  const v=$('lang').value;const M={'English':'English','پشتو':'Pashto (پښتو)','بلوچی':'Balochi','سندھی':'Sindhi (سنڌي)','سرائیکی':'Saraiki','پنجابی':'Punjabi (as spoken in Pakistan)'};return M[v]||''}catch(e){return ''}}
+try{QUICK_ANGLES.splice(0,QUICK_ANGLES.length,'ask in one light line how his day is going','just say you are here and ready, warmly, in fresh words','a short time-of-day remark (morning, evening, night) with warmth','ask in one line what he wants to do now','a quick sweet compliment','a small happy line about something from earlier in this talk, if it fits','a cheerful "what shall we do next?" style line')}catch(e){}
+const _sendLG=send;
+send=function(o){try{const t=o&&o.realtimeInput&&typeof o.realtimeInput.text==='string'?o.realtimeInput.text:'';
+    if(t&&/^\[App note/.test(t)&&!/«/.test(t)){let x=t;const L=appLangName();
+      const greet=/call has just started|the user closed the call/.test(x);
+      if(greet){
+        x=x.replace(/\(for ideas only, never copy:[^)]*\)/g,'')
+           .replace(/react to them coming back so soon with one short, sweet and cute line[^.]*\./,'greet him warmly and naturally in one short line, like someone simply happy to talk with him — fresh words for this moment and your mood.')
+           .replace(/happy surprise, a little giggle, a playful tease or a warm "I was waiting" feeling\s*/,'')
+           ;x+=' [NEVER say or hint that he came back, opened the app again or so quickly (no "پھر سے آ گئے", "اتنی جلدی واپس", "phir se", "welcome back", "you are back") — no comment at all on closing and opening. Do not start the way an earlier greeting started.]'}
+      if(L){x=x.replace(/Say it in clear, natural Pakistani Urdu[^.;)]*[.;]?[^)]*?no Hindi or English accent\.?/,'Say it in natural spoken '+L+' at a calm pace.')
+           .replace(/(clear,? )?natural Pakistani Urdu/g,'natural '+L).replace(/\bPakistani Urdu\b/g,L).replace(/\bin Urdu\b/g,'in '+L).replace(/\bUrdu\b(?! pronunciation)/g,L);
+        x=x.replace(/begins with a salam \(for example السلام علیکم, or a warm hello that fits your mode\)/,'begins with a warm greeting that is natural in '+L).replace(/Greet with salam and/,'Greet warmly in '+L+' and');
+        if(greet)x+=' [Speak only '+L+', from the first word.]'}
+      if(x!==t)o={realtimeInput:Object.assign({},o.realtimeInput,{text:x})}}
+  }catch(e){}return _sendLG.apply(this,arguments)};
+const _sxLG=sysExtra;
+sysExtra=function(){let t=_sxLG.apply(this,arguments);try{const L=appLangName();if(L&&!(typeof spkLang==='function'&&spkLang()))t+=' LANGUAGE (overrides every earlier line that says Urdu): the language chosen in his settings is '+L+'. Greet him and talk in natural spoken '+L+' from the first word; all other rules stay the same. If he himself talks in another language, follow him.'}catch(e){}return t};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
