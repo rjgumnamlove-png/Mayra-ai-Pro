@@ -730,13 +730,16 @@ const TOOLS=[{functionDeclarations:[
 {name:'youtube',description:'Open YouTube, or search YouTube when a query is given',parameters:{type:O,properties:{query:{type:S}}}},{name:'open_google',description:'Open a Google search results page for a query',parameters:{type:O,properties:{query:{type:S}},required:['query']}},{name:'open_gallery',description:'Open the phone gallery picker for photos, videos, music (MP3) or files',parameters:{type:O,properties:{kind:{type:S,description:'photos, videos, music or files'}},required:['kind']}},{name:'set_alarm',description:'Set an alarm or reminder at a clock time (24h) or after some minutes',parameters:{type:O,properties:{hour:{type:N},minute:{type:N},in_minutes:{type:N},label:{type:S},repeat:{type:S,description:'daily or weekly to repeat; omit for one time'}}}},{name:'open_app',description:'Open ANY app on the phone by the name he says (any language): tiktok, instagram, snapchat, facebook, messenger, youtube, whatsapp, chrome, maps, dialer, or any other installed app (games, shopping, food, rides, editing, settings…). Never bank / payment / wallet apps. Optional query to search (TikTok, Facebook, YouTube) or username (Instagram)',parameters:{type:O,properties:{app:{type:S,description:'tiktok, instagram, snapchat, facebook, messenger, youtube, whatsapp, mxplayer, chrome, maps or dialer'},query:{type:S},username:{type:S}},required:['app']}},{name:'send_sms',description:'Send a normal SMS text message to a saved contact or number. Confirm the text with the user first. sim is 1 or 2',parameters:{type:O,properties:{contact:{type:S},number:{type:S},message:{type:S},sim:{type:N}},required:['message']}},{name:'open_maps',description:'Open Google Maps: search a place, or start navigation to it',parameters:{type:O,properties:{query:{type:S},navigate:{type:B}},required:['query']}},{name:'ui_read',description:'Read the visible texts and buttons on the phone screen (any app) so you can decide what to tap'},{name:'ui_click',description:'Tap a button or item on the phone screen by its visible text or description, for example Like, Comment, Post, Send, Updates, Status',parameters:{type:O,properties:{label:{type:S}},required:['label']}},{name:'ui_swipe',description:'Swipe on the phone screen. dir is left, right, up or down (for example next status or next video)',parameters:{type:O,properties:{dir:{type:S}},required:['dir']}},{name:'ui_type',description:'Type text into the text field that is currently focused on the phone screen (for example a comment)',parameters:{type:O,properties:{text:{type:S}},required:['text']}},{name:'ui_global',description:'Press a system button: back, home, recents, notifications, screenshot or lock (screen off)',parameters:{type:O,properties:{action:{type:S}},required:['action']}},{name:'generate_image',description:'Create a picture from a detailed English prompt and show it in the chat with a Save button',parameters:{type:O,properties:{prompt:{type:S,description:'Detailed English description of the picture'},use_last_image:{type:B,description:'true if the user wants a picture like the last image they showed or shared'}},required:['prompt']}}]}];
 function contacts(){const m=$('contacts').value.split('\n').map(l=>l.split('=')).filter(a=>a.length>=2&&a[0].trim()&&norm(a[1])).map(a=>({n:a[0].trim(),p:norm(a[1])}));return m.concat(phonebook())}
 const U2L={'ا':'a','آ':'a','ب':'b','پ':'p','ت':'t','ٹ':'t','ث':'s','ج':'j','چ':'ch','ح':'h','خ':'kh','د':'d','ڈ':'d','ذ':'z','ر':'r','ڑ':'r','ز':'z','ژ':'z','س':'s','ش':'sh','ص':'s','ض':'z','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'k','ک':'k','گ':'g','ل':'l','م':'m','ن':'n','ں':'n','و':'o','ہ':'h','ھ':'h','ء':'','ی':'i','ے':'e','ئ':'i','ؤ':'o','ۓ':'e','أ':'a','ك':'k','ي':'i','ه':'h'};
-function sk(s){s=String(s||'').toLowerCase().replace(/[\u064b-\u065f\u0670]/g,'').replace(/(^|\s)(بھائی|بھیا|بھائ|انکل|باجی|آپی|چاچا|ماموں|خالہ|صاحب|سر|جی)(?=\s|$)/g,' ').replace(/[\u0600-\u06ff]/g,c=>(c in U2L)?U2L[c]:'');
+function sk(s){s=String(s||'').toLowerCase().replace(/(^|\s)(dr\.?|ڈاکٹر)(?=\s)/g,'$1doctor').replace(/[\u064b-\u065f\u0670]/g,'').replace(/(^|\s)(بھائی|بھیا|بھائ|انکل|باجی|آپی|چاچا|ماموں|خالہ|صاحب|سر|جی)(?=\s|$)/g,' ').replace(/[\u0600-\u06ff]/g,c=>(c in U2L)?U2L[c]:'');
   return s.replace(/\b(bhai|bhaiya|bhaijan|bhaijaan|bhi|uncle|sir|ji|jee|jaan|bro|baji|api|apa|chacha|mama|khala|phupho|dada|nana|saab|sahab|saheb|mr|dr)\b/g,' ').replace(/[^a-z\s]/g,' ').split(/\s+/).map(w=>{w=w.replace(/ph/g,'f').replace(/kh/g,'x').replace(/gh/g,'g').replace(/sh/g,'s').replace(/ch/g,'c').replace(/[qk]/g,'k').replace(/[zs]/g,'s');if(!w)return'';return(/^[aeiouy]/.test(w)?'a':'')+w.replace(/[aeiouyhw]/g,'')}).join('')}
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
-function csc(q,x){const t=sk(x.n);if(!q||!t)return 0;if(t===q)return 1;if(Math.min(t.length,q.length)>=3&&(t.includes(q)||q.includes(t)))return .9;return 1-lev(q,t)/Math.max(q.length,t.length)}
-function cplain(t){try{t=String(t||'').normalize('NFKC')}catch(e){t=String(t||'')}return t.toLowerCase().replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/\s+/g,' ').trim()}
+function csc(q,x){const t=sk(x.n);if(!q||!t)return 0;if(t===q)return 1;if(Math.min(t.length,q.length)>=3&&Math.min(t.length,q.length)>=0.6*Math.max(t.length,q.length)&&(t.includes(q)||q.includes(t)))return .9;   /* (2026-12-04) a short part inside a long name is not a match */return 1-lev(q,t)/Math.max(q.length,t.length)}
+function cplain(t){try{t=String(t||'').normalize('NFKC')}catch(e){t=String(t||'')}return t.toLowerCase().replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/(^|\s)(dr\.?|ڈاکٹر)(?=\s)/g,'$1doctor').replace(/\s+/g,' ').trim()}   /* (2026-12-04) Dr = Doctor */
+// (2026-12-04) one name inside another counts only as WHOLE words: "Aasim Paharpoor" must never pick the contact "Sim"
+function wholeIn(a,b){const A=String(a||'').split(' ').filter(Boolean),B=String(b||'').split(' ').filter(Boolean);if(!A.length||!B.length)return false;
+  const sh=A.length<=B.length?A:B,lo=A.length<=B.length?B:A;return sh.join('').length>=3&&sh.every(w=>lo.includes(w))}
 function find(name){const k=cplain(name);if(!k)return null;const c=contacts();
-  let r=c.find(x=>cplain(x.n)===k)||c.find(x=>{const n=cplain(x.n);return n&&(n.includes(k)||k.includes(n))});if(r)return r;
+  let r=c.find(x=>cplain(x.n)===k)||c.find(x=>{const n=cplain(x.n);return n&&wholeIn(n,k)});if(r)return r;
   const q=sk(k);if(q.length<2)return null;let best=null,bs=0,second=0;
   for(const x of c){const sc=csc(q,x);if(sc>bs){second=bs;bs=sc;best=x}else if(sc>second)second=sc}
   return bs>=.75&&bs-second>=.01?best:null}
@@ -5809,8 +5812,8 @@ function vnScore(q,name){const qw=vnWords(q),nw=vnWords(name);if(!qw.length||!nw
   return best}
 function vnCands(who){const k=cplain(who);if(!k)return[];const kt=k.split(' ').filter(Boolean),q=sk(k);const seen={},out=[];
   for(const x of contacts()){const n=cplain(x.n);if(!n||!x.p)continue;const nt=n.split(' ');
-    let hit=n===k||kt.every(t=>nt.some(w=>w.indexOf(t)===0))||(k.includes(n)&&n.length>=3);
-    if(!hit){try{hit=vnScore(who,x.n)>=.8}catch(e){}}
+    let hit=n===k||kt.every(t=>nt.some(w=>w.indexOf(t)===0))||wholeIn(n,k);   /* (2026-12-04) was k.includes(n): "sim" inside "aasim" */
+    if(!hit){try{const a1=cplain(who).replace(/\s/g,''),b1=n.replace(/\s/g,'');hit=vnScore(who,x.n)>=.8&&Math.min(a1.length,b1.length)>=0.6*Math.max(a1.length,b1.length)}catch(e){}}
     if(hit&&!seen[x.p]){seen[x.p]=1;out.push({name:x.n,number:x.p,exact:n===k})}}
   return out}
 const _toolVNC=tool;
@@ -6337,8 +6340,15 @@ async function vnFinishRec(MA,send){
     await zz(900)}
   const st=await vnRecState(MA);return !st.send&&!st.rec}
 async function vnSendLocked(MA){
-  try{await MA.uiClick({label:'Send'})}catch(e){}
-  for(let i=0;i<8;i++){await zz(400);let f=null;try{f=await MA.waVoiceFind()}catch(e){}if(f&&f.ok){dbg('voice note: Send tapped, chat back to normal');return true}}
+  /* (2026-12-04) three tries: by label, then by the Send button's place on the screen; WhatsApp must be in front */
+  for(let round=0;round<3;round++){
+    let m=null;try{m=await getMap(MA)}catch(e){}
+    if(m&&m.app&&!/whatsapp/.test(m.app)){dbg('voice note: WhatsApp is not in front ('+m.app+') — cannot press Send');VN.sendGone=m.app;return false}
+    if(round===0){try{await MA.uiClick({label:'Send'})}catch(e){}}
+    else{const it=(m&&m.items)||[];const b=it.filter(x=>/^(send|بھیجیں|ارسال)$/i.test(String(x.desc||x.text||'').trim())).pop();
+      if(b&&b.x!=null){dbg('voice note: Send by its place on the screen (try '+(round+1)+')');try{await MA.uiTapAt({x:b.x,y:b.y})}catch(e){}}
+      else{try{await MA.uiClick({label:'Send'})}catch(e){}}}
+    for(let i=0;i<6;i++){await zz(400);let f=null;try{f=await MA.waVoiceFind()}catch(e){}if(f&&f.ok){dbg('voice note: Send tapped, chat back to normal');return true}}}
   return false}
 async function vnDeleteLocked(MA){for(const l of ['Delete','Cancel','Discard']){try{const r=await MA.uiClick({label:l});if(r&&r.ok)return true}catch(e){}}return false}
 const _vnEndLOCK=vnEnd;
@@ -6348,6 +6358,7 @@ vnEnd=function(ok,why){
   return (async()=>{
     if(ok&&spoke){const sent=await vnSendLocked(MA);
       if(sent){VN.lockSent=true;return _vnEndLOCK.call(this,true,why)}
+      if(VN.sendGone){const g=VN.sendGone;VN.sendGone='';return _vnEndLOCK.call(this,false,'the screen left WhatsApp before Send ('+(/mayraai/.test(g)?'Mayra was opened':g)+'), so the recording may still be waiting in WhatsApp: tell him to open WhatsApp and press Send or delete it himself')}
       await vnDeleteLocked(MA);return _vnEndLOCK.call(this,false,'WhatsApp\'s Send button could not be tapped, so the recording was deleted and nothing was sent')}
     await vnDeleteLocked(MA);return _vnEndLOCK.call(this,false,why||'her voice did not reach the recording, so it was deleted')})()};
 // he says which WhatsApp: his own words decide ("normal", "simple", "سادہ", "بزنس"), not her guess
@@ -6674,11 +6685,12 @@ function eyesDesc(m){const it=m.items||[];const app=m.app==='com.whatsapp'?'What
   const wa=/whatsapp/i.test(m.app||'');const box=it.some(x=>x.box&&!x.search);
   const top=it.filter(x=>!x.box&&x.y<=12&&(x.text||x.desc)).map(x=>String(x.text||x.desc).trim()).filter(t=>t&&!/^\d{1,2}:\d{2}/.test(t)&&t.length<40);
   let where=app;
-  if(wa)where+=(box?' — a chat is open'+(top[0]?' ("'+top[0]+'")':''):(it.some(x=>/^chats$|^updates$|^calls$|^communities$/i.test(String(x.text||x.desc||'').trim()))?' — the chats list (no chat open)':' — not inside a chat'));
+  let head='';try{if(wa&&box)head=waHeader(m)}catch(e){}   /* (2026-12-04) the name at the top of the chat, not "Back" */
+  if(wa)where+=(box?(head?(' — the chat with "'+head+'" is open'+(/\((you|آپ)\)\s*$/i.test(head)?' (his own number)':'')):(' — a chat is open'+(top[0]?' ("'+top[0]+'")':''))):(it.some(x=>/^chats$|^updates$|^calls$|^communities$/i.test(String(x.text||x.desc||'').trim()))?' — the chats list (no chat open)':' — not inside a chat'));
   else if(/mayraai/.test(m.app||''))where='Mayra\'s own screen';
   else if(/launcher|home/i.test(m.app||''))where='the phone\'s home screen';
   else if(top[0])where+=' ("'+top[0]+'")';
-  return{where:where,app:m.app||'',chat:wa&&box,box:box,sig:(m.app||'')+'|'+(wa?(box?'chat:'+(top[0]||''):'list'):(top[0]||''))}}
+  return{where:where,app:m.app||'',chat:wa&&box,box:box,head:head,sig:(m.app||'')+'|'+(wa?(box?'chat:'+(head||top[0]||''):'list'):(top[0]||''))}}
 async function eyesLook(){const MA=plug('MayraAccess');if(!(NATIVE&&MA))return null;
   if(Date.now()-EYES.enAt>30000){EYES.enAt=Date.now();try{const r=await MA.isEnabled();EYES.en=!!(r&&r.enabled)}catch(e){EYES.en=false}}
   if(!EYES.en)return null;let m;try{m=await getMap(MA)}catch(e){return null}
@@ -7272,14 +7284,18 @@ vnArm=async function(MA){
       taskStep('before recording: the chat is gone — the screen is now '+w);TASK.err='screen changed before recording';
       return{ok:false,error:'the WhatsApp chat is no longer on the screen (now: '+w+') — he may have pressed Back or opened something else, so nothing was recorded'}}
     const head=waHeader(m);
-    if(head&&VN.strict&&VN.expect&&VN.expect.length&&!VN.expect.some(e=>agSame(e,head,0.6))&&!/\(you\)\s*$/i.test(head)&&!(VN.lastNum&&head.replace(/\D/g,'').slice(-6)===String(VN.lastNum).replace(/\D/g,'').slice(-6))){
+    /* (2026-12-04) "Sim (You)" is his OWN chat: it no longer passes just because of "(You)" — the name must match too */
+    const own=/\((you|آپ)\)\s*$/i.test(head),hc=head.replace(/\s*\((you|آپ)\)\s*$/i,'').trim();
+    const same=!!(VN.expect&&VN.expect.some(e=>agSame(e,hc,0.6)||agSame(e,head,0.6)))||!!(VN.lastNum&&head.replace(/\D/g,'').length>=6&&head.replace(/\D/g,'').slice(-6)===String(VN.lastNum).replace(/\D/g,'').slice(-6));
+    if(head&&!same&&VN.expect&&VN.expect.length&&!VN.strict&&!own){VN.name=hc;dbg('voice note: the chat on screen is "'+head+'" (asked: '+VN.expect[0]+') — the report will use the real name')}
+    if(head&&(VN.strict||own)&&VN.expect&&VN.expect.length&&!same){
       taskStep('before recording: the open chat is "'+head+'", not '+VN.expect[0]);TASK.err='wrong chat';
       return{ok:false,error:'the chat on the screen is "'+head+'", not '+VN.expect[0]+', so nothing was recorded'}}
-    if(head){TASK.last='right chat "'+head+'" before recording';taskStep('verified before recording: "'+head+'"')}}}catch(e){}
+    if(head){VN.head=head;TASK.last='right chat "'+head+'" before recording';taskStep('verified before recording: "'+head+'"')}}}catch(e){}
   return _vnArmAG.apply(this,arguments)};
 // a voice note's own end clears the expected name
 const _vnEndAG=vnEnd;
-vnEnd=function(ok,why){VN.strict=false;try{taskStep(ok?'voice note sent (Send tapped and the chat came back to normal)':'not sent: '+why);if(ok)TASK.last='sent';else TASK.err=String(why||'')}catch(e){}VN.expect=null;return _vnEndAG.apply(this,arguments)};
+vnEnd=function(ok,why){VN.strict=false;VN.expect=null;try{taskStep(ok?'voice note finished — now pressing Send':'not sent: '+why);if(!ok)TASK.err=String(why||'')}catch(e){}return _vnEndAG.apply(this,arguments)};
 /* A11M (2026-12-03): Game Buddy listens through the accessibility service's VOICE_RECOGNITION mic (native), not the
    WebView mic. Android lets an accessibility service listen at the same time as PUBG voice chat, and this mic never takes
    the microphone away from PUBG (the WebView mic is "voice communication" = private, so whichever started last won).
@@ -7392,13 +7408,87 @@ try{TOOLS[0].functionDeclarations.push({name:'news_headlines',description:'Today
 const _toolNEWS=tool;
 tool=async function(n,a){a=a||{};
   if(n==='news_headlines'){const r=await newsFetch(a.topic);
-    if(r&&!r.error)r.message='Read him these headlines in his language (Urdu), short and clear, newest first: each one with its source and how recent it is. 4-6 items, no long talk. Then ask if he wants more about any one. Do NOT open any app or browser unless he asks to open / see it.';
+    if(r&&!r.error&&!r.status)r.message=(r.note?r.note+' ':'')+'Read him these headlines in his language (Urdu), short and clear, newest first: each one with its source and how recent it is. 4-6 items, no long talk. Then ask if he wants more about any one. Do NOT open any app or browser unless he asks to open / see it.';
     return r}
   // a news search in the browser only when he asked to open / see it; otherwise the background search
   if(n==='open_google'){const q=String(a.query||a.q||a.text||'');const said=(typeof QUIET!=='undefined'&&QUIET.said)||'';
     if(/news|khabar|خبر|headline|ہیڈ\s*لائن|سرخی/i.test(q)&&!/کھول|کھولو|دکھا|open|show|chrome|browser|کروم/i.test(said)){
       dbg('news: background search instead of opening Chrome');return await tool('news_headlines',{topic:q.replace(/(today|aaj|latest|news|khabar|headlines?|\bki\b|کی|آج|تازہ|خبریں|ہیڈ\s*لائنز?)/gi,' ').replace(/\s+/g,' ').trim()})}}
   return _toolNEWS.apply(this,arguments)};
+/* SEEN (2026-12-04): "what is on the screen / whose chat is this?" — she answers only from a fresh look */
+const _sxSEEN=sysExtra;
+sysExtra=function(){return _sxSEEN.apply(this,arguments)+' WHAT IS ON THE SCREEN: when he asks what is on the screen now, which chat or page is open, or whom you sent something to, first call ui_read (or look at the newest screen picture) and answer only from that — say the chat name exactly as written at the top (e.g. "Sim (You)" = his own number). Never answer from what you planned or from an earlier tool result; if the screen shows something else than you thought, say so plainly.'};
+/* NEWSRSS (2026-12-04): headlines first come FREE from news feeds (Google News, Express, BBC Urdu) fetched natively —
+   no Gemini quota, so no more "technical problem". The Gemini search stays as the second try; Live's own search as the third. */
+async function newsGetText(u){
+  try{const H=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.CapacitorHttp;
+    if(NATIVE&&H&&H.get){const r=await H.get({url:u,responseType:'text',connectTimeout:8000,readTimeout:8000,headers:{'User-Agent':'Mozilla/5.0 (Linux; Android 14) Mobile'}});
+      if(r&&r.status>=200&&r.status<400&&r.data)return typeof r.data==='string'?r.data:String(r.data)}}catch(e){dbg('news feed native: '+e)}
+  const r=await fetch(u);if(!r.ok)throw new Error('http '+r.status);return await r.text()}
+function newsAgo(t){const m=Math.round((Date.now()-t)/60000);if(!(m>=0))return'';if(m<2)return'just now';if(m<60)return m+' minutes ago';const h=Math.round(m/60);return h<24?(h+(h===1?' hour ago':' hours ago')):'yesterday'}
+function newsParse(xml,fallbackSrc){const out=[];let d;try{d=new DOMParser().parseFromString(xml,'text/xml')}catch(e){return out}
+  const ch=d.querySelector('channel>title');const chT=ch?ch.textContent.trim():(fallbackSrc||'');
+  d.querySelectorAll('item').forEach(it=>{const g=k=>{const e=it.getElementsByTagName(k)[0];return e?e.textContent.trim():''};
+    let title=g('title').replace(/<[^>]+>/g,'');let src=g('source');const pd=Date.parse(g('pubDate')||g('dc:date')||'');
+    if(!src){const m=title.match(/\s[-–]\s([^-–]{2,40})$/);src=m?m[1]:chT}
+    title=title.replace(/\s[-–]\s[^-–]{2,40}$/,'').trim();
+    if(title.length>8)out.push({title:title,source:src.replace(/\s*-\s*Google News$/i,''),t:isNaN(pd)?0:pd})});
+  return out}
+function newsFeeds(topic){const q=encodeURIComponent;const world=/world|dunya|دنیا|international|عالمی/i.test(topic),saudi=/saudi|سعودی|ksa|riyadh/i.test(topic);
+  if(saudi)return['https://news.google.com/rss/search?q='+q('Saudi Arabia when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en','https://news.google.com/rss?hl=ar&gl=SA&ceid=SA:ar'];
+  if(world)return['https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-PK&gl=PK&ceid=PK:en','https://feeds.bbci.co.uk/urdu/rss.xml'];
+  if(topic)return['https://news.google.com/rss/search?q='+q(topic+' when:1d')+'&hl=ur&gl=PK&ceid=PK:ur','https://news.google.com/rss/search?q='+q(topic+' when:1d')+'&hl=en-PK&gl=PK&ceid=PK:en'];
+  return['https://news.google.com/rss?hl=ur&gl=PK&ceid=PK:ur','https://news.google.com/rss?hl=en-PK&gl=PK&ceid=PK:en','https://www.express.pk/feed/','https://feeds.bbci.co.uk/urdu/rss.xml']}
+async function newsRss(topic){const urls=newsFeeds(topic);let all=[];
+  const res=await Promise.all(urls.map(u=>Promise.race([newsGetText(u).then(x=>newsParse(x)),new Promise(r=>setTimeout(()=>r([]),12000))]).catch(e=>{dbg('news feed failed: '+u.slice(0,60)+' '+e);return[]})));
+  res.forEach(a=>all=all.concat(a));
+  const seen={},fresh=[];const now=Date.now();
+  all.sort((a,b)=>b.t-a.t).forEach(x=>{const k=x.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'').slice(0,40);if(seen[k])return;seen[k]=1;
+    if(x.t&&now-x.t>36*3600000)return;fresh.push(x)});
+  return fresh.slice(0,8).map(x=>({headline:x.title,source:x.source,when:x.t?newsAgo(x.t):''}))}
+const _newsFetchR=newsFetch;
+newsFetch=async function(topic){topic=String(topic||'').trim();const key='rss|'+(topic||'pk').toLowerCase();const c=NEWS.cache[key];
+  if(c&&Date.now()-c.t<300000)return Object.assign({cached_minutes_ago:Math.round((Date.now()-c.t)/60000)},c.r);
+  let h=[];try{h=await newsRss(topic)}catch(e){dbg('news feeds: '+e)}
+  if(h.length>=3){const r={found:h.length,checked_at:newsNow(),from:'news feeds',headlines:h,
+      note:'Some headlines may be in English or Arabic: say each one in simple Urdu yourself. Keep the source names (Geo, ARY, Dawn, Express, BBC Urdu...) and how long ago.'};
+    NEWS.cache[key]={t:Date.now(),r:r};dbg('news: '+h.length+' headlines from the news feeds ('+(topic||'Pakistan')+')');return r}
+  dbg('news: feeds gave '+h.length+' — trying Gemini search');
+  const r=await _newsFetchR(topic);
+  if(r&&r.error){let gs=false;try{gs=$('gs').checked}catch(e){}
+    if(gs){dbg('news: falling back to the live model\'s own Google Search');
+      return{status:'search_yourself',message:'The background news service is busy. Use YOUR OWN Google Search now (do not open any app) to find today\'s newest Pakistani headlines (Geo, ARY, Dawn, Express, BBC Urdu), then read 4-6 of them in Urdu with source and how recent. Never say "technical problem" if your search works.'}}
+    r.message='Tell him honestly in one short sentence that the news could not be fetched just now (internet or the service), and offer to try again in a minute. Do not open any app.'}
+  return r};
+/* VOICEWANT (2026-12-04): he said "voice / وائس / آواز میں" → never a text message instead */
+const HEARD={l:[]};
+const _capVW=cap;
+cap=function(role,text){try{if(role==='You'&&text)HEARD.l.push({t:Date.now(),x:String(text)});HEARD.l=HEARD.l.filter(e=>Date.now()-e.t<60000)}catch(e){}return _capVW.apply(this,arguments)};
+function heardRecent(ms){const n=Date.now();return HEARD.l.filter(e=>n-e.t<(ms||45000)).map(e=>e.x).join(' ')}
+const VW_VOICE=/voice|وائس|وائیس|آواز\s*میں|آواز\s*والا|اواز\s*میں|vn\b|وی\s*این|ریکارڈ\s*کر/i,VW_TEXT=/\btext\b|ٹیکسٹ|لکھ\s*کر|لکھ\s*دو|میسج\s*لکھ|type\s*kar|ٹائپ/i;
+const _toolVW=tool;
+tool=async function(n,a){a=a||{};
+  if(HEARD.inner||(typeof VN!=='undefined'&&VN.phase)||(typeof TASK!=='undefined'&&TASK.inner))return _toolVW.apply(this,arguments);
+  try{const said=heardRecent(45000);const wantVoice=VW_VOICE.test(said)&&!VW_TEXT.test(said);
+    if(wantVoice&&n==='open_whatsapp'&&String(a.message||'').trim()){
+      dbg('voice wanted ("'+said.slice(-60)+'") — sending a VOICE note, not text');
+      HEARD.inner=true;try{return await tool('whatsapp_voice',{contact:a.contact,number:a.number,message:a.message})}finally{HEARD.inner=false}}
+    if(wantVoice&&n==='whatsapp_chat'&&a.action==='send_text'&&String(a.message||'').trim()){
+      dbg('voice wanted — send_text turned into send_voice');a=Object.assign({},a,{action:'send_voice'});return await _toolVW.call(this,n,a)}
+  }catch(e){dbg('voicewant: '+e)}
+  return _toolVW.apply(this,arguments)};
+/* TRUTH (2026-12-04): the report names the chat that was really open on the screen, never only the name he asked for */
+const _toolTRUTH=tool;
+tool=async function(n,a){
+  if(n!=='whatsapp_voice'&&!(n==='whatsapp_chat'&&a&&/send/.test(String(a.action||''))))return _toolTRUTH.apply(this,arguments);
+  if(!(typeof VN!=='undefined'&&VN.phase))try{VN.head=''}catch(e){}
+  const r=await _toolTRUTH.apply(this,arguments);
+  try{const head=VN.head||'';if(r&&typeof r==='object'&&head){const hc=head.replace(/\s*\((you|آپ)\)\s*$/i,'').trim();r.chat_on_screen=head;
+      const asked=String(r.to||(a&&a.contact)||'');
+      if(asked&&!/^[+\d][\d\s-]{6,}$/.test(asked)&&!agSame(asked,hc,0.6)&&!agSame(asked,head,0.6)){
+        dbg('truth: asked "'+asked+'" but the open chat was "'+head+'"');r.to=head;
+        r.message=(r.ok||/sent/.test(String(r.status||'')))?('It went to the chat "'+head+'" — that is the chat that was open, NOT '+asked+'. Tell him this truthfully in one line and ask if he wants it sent to '+asked+' as well.'):r.message}}}catch(e){}
+  return r};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
