@@ -136,7 +136,7 @@ body.drm #edgeA .ring .l0,body.drm #edgeB .ring .l0{background:conic-gradient(#0
 <details><summary>📱 App and Background</summary>
 <label><input type="checkbox" id="bgm" checked>Background mode: keep listening when the screen is off or the app is minimized (Android app)</label>
 <button class="btn secondary" id="accBtn">♿ Enable auto-send and auto-call (Accessibility)</button><p class="small" id="accInfo">Checking…</p>
-<label><input type="checkbox" id="mem" checked>Remember our past chats</label><button class="btn secondary" id="clrmem">Clear memory</button><button class="btn secondary" id="dbgCopy" type="button">📋 Copy log for the developer</button></details>
+<label><input type="checkbox" id="mem" checked>Remember our past chats</label><button class="btn secondary" id="clrmem">Clear memory</button></details>
 <details id="ntDet" class="ntDet"><summary>📢 Call &amp; Message Alerts <span id="ntBadge" class="ntBadge">OFF</span></summary>
 <label class="ntMain"><input type="checkbox" id="ntOn">Tell me who is calling or messaging — even when the app is closed</label>
 <p class="small ntApps">WhatsApp · WhatsApp Business · Messenger · Instagram · Snapchat · Telegram · IMO · SMS · phone calls · other chat apps</p>
@@ -3461,7 +3461,7 @@ send=function(o){try{if(o&&o.realtimeInput&&o.realtimeInput.video)frameCount++}c
 setInterval(function(){if(live&&scrIsOn()){dbg('screen frames sent in last 30s: '+frameCount+(lastImg?'':' (no picture from Android yet)'));}frameCount=0},30000);
 (function(){try{const host=$('accInfo')&&$('accInfo').parentNode;if(!host)return;
   const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='🐞 Copy debug log · ڈیبگ لاگ کاپی کریں';
-  b.onclick=function(){const txt='Mayra '+(typeof APP_VER!=='undefined'?APP_VER:'')+' · '+navigator.userAgent.slice(0,90)+'\n'+DBG.join('\n');
+  b.onclick=function(){const txt='Mayra log · '+new Date().toString().slice(0,24)+' · '+navigator.userAgent.replace(/.*Android/,'Android').slice(0,40)+(typeof APP_VER!=='undefined'&&APP_VER?(' · '+APP_VER):'')+'\n'+DBG.join('\n');
     copyText(txt);try{if(navigator.share)navigator.share({title:'Mayra debug log',text:txt.slice(-60000)}).catch(()=>{})}catch(e){}toast('Debug log copied ✓ · واٹس ایپ پر بھیج دیں')};
   host.appendChild(b)}catch(e){}})();
 
@@ -6887,7 +6887,7 @@ tool=async function(n,a){
     const r=await tool('phone_more',{action:'open_app',name:a.app});if(r&&r.ok)return r}
   return _toolPM2.apply(this,arguments)};
 const _sxPM=sysExtra;
-sysExtra=function(){return _sxPM.apply(this,arguments)+' MORE PHONE ACTIONS: screenshot, screen off, open any installed app by name, Play Store (open, install an app, check/run updates) — use phone_more. NEWS: when he asks for the news / the headlines of today (aaj ki news, khabrein, headlines), do NOT ask which news and do NOT open any app, browser or screen: at once search Google yourself for the latest top headlines (Pakistan first, then the world; Saudi Arabia too if he asks) and tell him 4-6 of them in his language, short, with how recent they are; then offer details on any one. REAL-TIME: for news, scores, prices, weather beyond get_weather, "aaj kya hua", anything current or that you are not sure is still true, search Google yourself (Google Search) and answer from what you find, naming the source briefly; never guess current events from memory.'};
+sysExtra=function(){return _sxPM.apply(this,arguments)+' MORE PHONE ACTIONS: screenshot, screen off, open any installed app by name, Play Store (open, install an app, check/run updates) — use phone_more. NEWS: when he asks for the news / the headlines of today (aaj ki news, khabrein, headlines), do NOT ask which news and do NOT open any app, browser or screen: call news_headlines at once (topic empty = Pakistan) and read him 4-6 of them in his language, short, each with its source and how recent it is; then offer details on any one. Open the browser only if he asks to open or see it. REAL-TIME: for news, scores, prices, weather beyond get_weather, "aaj kya hua", anything current or that you are not sure is still true, search Google yourself (Google Search) and answer from what you find, naming the source briefly; never guess current events from memory.'};
 /* ALLAPPS (2026-12-02): she can open ANY app by the name people say (Urdu, Roman Urdu, Hindi, Arabic, English) —
    a big list of popular apps and their nicknames, plus every app actually installed on the phone. Banking, payment,
    wallet, ATM and crypto apps are never opened by her: he opens those himself, for his safety. */
@@ -7322,11 +7322,19 @@ setInterval(async function(){try{
 const _vnMicRestoreA11M=vnMicRestore;
 vnMicRestore=async function(){if(A11M.on){VN.micOff=false;VN.micHeld=false;dbg('voice note: game mic stays on the accessibility mic');return}
   // (2026-12-03) Mayra is in the background: a new normal mic only comes when she is opened — listen through the accessibility mic meanwhile
-  if(document.hidden&&VN.micOff&&!VN.micHeld&&live){const MA=plug('MayraAccess');
-    if(NATIVE&&MA&&MA.a11yMicStart){VN.micOff=false;A11M.bridge=true;const ok=await a11mStart();
-      if(ok){dbg('voice note: listening again at once (accessibility mic) until Mayra is opened');return}A11M.bridge=false;VN.micOff=true}}
+  if(VN.micOff&&!VN.micHeld&&live){const MA=plug('MayraAccess');
+    // (2026-12-03) her page can count as "visible" while WhatsApp is in front: ask Android which app is really in front
+    let front=document.hidden?'other':'';try{if(MA&&MA.uiMap){const m=await getMap(MA);front=m.app||front}}catch(e){}
+    if(front&&front!==SELF_PKG){
+      if(!(NATIVE&&MA&&MA.a11yMicStart)){dbg('voice note: this app build has no accessibility mic (MayraAccessPlugin.java of 2026-12-03 not in the APK) — the mic comes back when Mayra is opened')}
+      else{VN.micOff=false;A11M.bridge=true;const ok=await a11mStart();
+        if(ok){dbg('voice note: listening again at once (accessibility mic) until Mayra is opened');return}A11M.bridge=false;VN.micOff=true}}}
   return _vnMicRestoreA11M.apply(this,arguments)};
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&A11M.bridge&&A11M.on&&!GB.on){A11M.bridge=false;a11mStop('Mayra opened again')}});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&A11M.bridge&&A11M.on&&!GB.on)a11mBridgeCheck()});
+async function a11mBridgeCheck(){if(!(A11M.bridge&&A11M.on)||GB.on||A11M.busy)return;const MA=plug('MayraAccess');let front='';
+  try{if(MA&&MA.uiMap){const m=await getMap(MA);front=m.app||''}}catch(e){}
+  if(front===SELF_PKG||(!front&&!document.hidden)){A11M.bridge=false;a11mStop('Mayra opened again')}}
+setInterval(function(){try{a11mBridgeCheck()}catch(e){}},2500);
 const _cleanupA11M=cleanup;
 cleanup=function(){if(A11M.on){A11M.on=false;A11M.webOff=false;try{if(A11M.sub&&A11M.sub.remove)A11M.sub.remove()}catch(e){}try{plug('MayraAccess').a11yMicStop()}catch(e){}}return _cleanupA11M.apply(this,arguments)};
 /* PLAYVM (2026-12-03): play a voice message in the open WhatsApp chat — found by its Play button's name on the live
@@ -7359,6 +7367,38 @@ tool=async function(n,a){if(n==='whatsapp_chat'&&a&&/play/i.test(String(a.action
 // while it plays, the voice in the room is the message, not him: she does not jump in
 const _playPVM=play;
 play=function(){if(Date.now()<(window.__vmPlayUntil||0))return;return _playPVM.apply(this,arguments)};
+/* SOUNDS (2026-12-03): the "silent feelings" filter (it stops her reading out "[sighs]" or "in a tired voice") had also
+   taken away her real laughs, giggles, breaths and sighs. One short rule brings back the SOUNDS themselves — it is kept by
+   the filter because it forbids saying or writing their names. Not in the formal modes. */
+const _sxSND=sysExtra;
+sysExtra=function(){const t=_sxSND.apply(this,arguments);let md='';try{md=$('mode').value}catch(e){}
+  if(/^(as|dr)$/.test(md))return t;
+  return t+' REAL SOUNDS, NOT WORDS: now and then, when it truly fits (not in every reply), make the real little sound itself with your own voice — a soft giggle or laugh when something is funny or when he laughs (laugh along with him, or tease him about what made him laugh), a small tired breath or a soft sigh when you are tired, sad or relieved, a happy little gasp when surprised — but never say its name, never describe it, never write it in brackets, and never begin a reply with words about how you feel or how you are speaking (no "while being sad…", no "laughing…"): the words start at once.'};
+/* NEWS (2026-12-04): "aaj ki taza headlines" → a background Google search (never opens the screen) for TODAY's newest
+   headlines from Pakistani outlets (ARY, Geo, Dawn, Express, Samaa, BBC Urdu …), each with its source and how recent it is.
+   The browser opens only when he asks to open / see it. */
+const NEWS={cache:{}};
+function newsNow(){const d=new Date();return d.toLocaleString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})+' (phone time, UTC'+(d.getTimezoneOffset()<=0?'+':'-')+String(Math.abs(d.getTimezoneOffset()/60))+')'}
+async function newsFetch(topic){topic=String(topic||'').trim();const key=(topic||'pk').toLowerCase();const c=NEWS.cache[key];
+  if(c&&Date.now()-c.t<300000)return Object.assign({cached_minutes_ago:Math.round((Date.now()-c.t)/60000)},c.r);
+  const world=/world|dunya|دنیا|international|عالمی/i.test(topic),saudi=/saudi|سعودی|ksa|riyadh/i.test(topic);
+  const where=saudi?'Saudi Arabia (Arab News, Saudi Gazette, Al Arabiya, Urdu News)':world?'the world (BBC Urdu, Al Jazeera, Reuters, Dawn world, Geo world)':'Pakistan (ARY News, Geo News, Dawn, Express News, Samaa, Dunya News, BBC Urdu)';
+  const prompt='It is now '+newsNow()+'. Use Google Search NOW to find the newest news headlines of TODAY for '+where+(topic&&!world&&!saudi?(' about: '+topic):'')+'. Prefer the last few hours; nothing older than today unless nothing exists today. Reply ONLY with JSON: {"headlines":[{"urdu":"the headline in simple Urdu","source":"outlet name","when":"how long ago or the time, e.g. 2 hours ago / 9:40 PM","line":"one short Urdu sentence of detail"}]} — 6 items, newest first, no duplicates, no made-up items. If you truly find nothing from today, return {"headlines":[],"note":"why"}.';
+  let j=null;try{const t=await Promise.race([gemText(prompt,true),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),25000))]);const m=String(t||'').match(/\{[\s\S]*\}/);if(m)j=JSON.parse(m[0])}catch(e){dbg('news: search failed '+e)}
+  if(!j||!Array.isArray(j.headlines))return{error:'could not get the news right now',message:'Tell him sweetly that the news search did not work just now and offer to try again in a moment. Do not open any app.'};
+  const r={found:j.headlines.length,checked_at:newsNow(),headlines:j.headlines.slice(0,6),note:j.note||undefined};
+  NEWS.cache[key]={t:Date.now(),r:r};dbg('news: '+r.found+' headlines ('+(topic||'Pakistan')+')');return r}
+try{TOOLS[0].functionDeclarations.push({name:'news_headlines',description:'Today\'s newest news headlines, searched in the background (nothing opens on the screen). Use it at once when he asks for the news, khabrein, taza khabar, headlines, "aaj kya hua". topic: empty = Pakistan; or "world", "saudi", "sports", "business", or any subject he names.',parameters:{type:'OBJECT',properties:{topic:{type:'STRING'}}}})}catch(e){}
+const _toolNEWS=tool;
+tool=async function(n,a){a=a||{};
+  if(n==='news_headlines'){const r=await newsFetch(a.topic);
+    if(r&&!r.error)r.message='Read him these headlines in his language (Urdu), short and clear, newest first: each one with its source and how recent it is. 4-6 items, no long talk. Then ask if he wants more about any one. Do NOT open any app or browser unless he asks to open / see it.';
+    return r}
+  // a news search in the browser only when he asked to open / see it; otherwise the background search
+  if(n==='open_google'){const q=String(a.query||a.q||a.text||'');const said=(typeof QUIET!=='undefined'&&QUIET.said)||'';
+    if(/news|khabar|خبر|headline|ہیڈ\s*لائن|سرخی/i.test(q)&&!/کھول|کھولو|دکھا|open|show|chrome|browser|کروم/i.test(said)){
+      dbg('news: background search instead of opening Chrome');return await tool('news_headlines',{topic:q.replace(/(today|aaj|latest|news|khabar|headlines?|\bki\b|کی|آج|تازہ|خبریں|ہیڈ\s*لائنز?)/gi,' ').replace(/\s+/g,' ').trim()})}}
+  return _toolNEWS.apply(this,arguments)};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
