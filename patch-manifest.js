@@ -44,6 +44,8 @@ if (!x.includes('<queries>')) {
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="geo" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="google.navigation" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="sms" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="market" /></intent>
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
 `;
 }
@@ -85,6 +87,11 @@ reg += '        registerPlugin(MayraSave.class);\n';
 javaFiles.push('MayraNotifyPlugin.java', 'MayraNotifyService.java');
 reg += '        registerPlugin(MayraNotifyPlugin.class);\n';
 x = x.replace('</application>', '    <service android:name=".MayraNotifyService" android:label="Mayra AI · call &amp; message alerts" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>\n</application>');
+// (2026-12-04) "Hi Mayra" wake word (opt-in switch in the app) + the "both speakers" switch.
+// The service runs in its own process so "Exit app" does not stop it. Without the speech model it simply stays off.
+javaFiles.push('MayraSpeech.java', 'MayraWakeService.java');
+reg += '        registerPlugin(MayraSpeech.class);\n';
+x = x.replace('</application>', '    <service android:name=".MayraWakeService" android:process=":wake" android:exported="false" android:foregroundServiceType="microphone" />\n</application>');
 // Guide voice (phone's own text-to-speech)
 javaFiles.push('MayraTTS.java');
 reg += '        registerPlugin(MayraTTS.class);\n';
