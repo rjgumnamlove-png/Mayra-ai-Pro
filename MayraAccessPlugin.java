@@ -431,7 +431,9 @@ public class MayraAccessPlugin extends Plugin {
             }
             if (r.getState() != AudioRecord.STATE_INITIALIZED) { r.release(); o.put("ok", false); o.put("error", "mic could not start"); call.resolve(o); return; }
             boolean aec = false;
-            try { if (AcousticEchoCanceler.isAvailable()) { micAec = AcousticEchoCanceler.create(r.getAudioSessionId()); if (micAec != null) { micAec.setEnabled(true); aec = true; } } } catch (Exception ignored) {}
+            // (2026-12-05) raw:true = no echo cancel, so a WhatsApp voice message playing on the speaker can be heard and understood
+            final boolean raw = Boolean.TRUE.equals(call.getBoolean("raw", false));
+            if (!raw) try { if (AcousticEchoCanceler.isAvailable()) { micAec = AcousticEchoCanceler.create(r.getAudioSessionId()); if (micAec != null) { micAec.setEnabled(true); aec = true; } } } catch (Exception ignored) {}
             r.startRecording();
             micRec = r; micOn = true; micFrames = 0; micZero = 0;
             micThread = new Thread(new Runnable() { public void run() {
@@ -452,7 +454,7 @@ public class MayraAccessPlugin extends Plugin {
                 }
             }}, "MayraA11yMic");
             micThread.start();
-            o.put("ok", true); o.put("aec", aec); o.put("source", "VOICE_RECOGNITION");
+            o.put("ok", true); o.put("aec", aec); o.put("raw", raw); o.put("source", "VOICE_RECOGNITION");
         } catch (SecurityException se) { o.put("ok", false); o.put("error", "microphone permission"); }
         catch (Exception ex) { o.put("ok", false); o.put("error", String.valueOf(ex.getMessage())); }
         call.resolve(o);
