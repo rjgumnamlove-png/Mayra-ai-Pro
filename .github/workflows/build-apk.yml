@@ -100,6 +100,7 @@ jobs:
               print('mirror + Chartboost repositories added to ' + f)
           PYEOF
             (bash add_native_ad.sh || echo "NATIVE AD SKIPPED (build continues without it)") &&
+            ( ( [ "$SKIP_SPEECH" != "1" ] && bash add_speech.sh ) || echo "SPEECH ADD-ON SKIPPED (build continues; Hi Mayra wake stays off)" ) &&
             sed -i -E "s/minSdkVersion = [0-9]+/minSdkVersion = 24/; s/compileSdkVersion = [0-9]+/compileSdkVersion = 36/; s/targetSdkVersion = [0-9]+/targetSdkVersion = 36/" android/variables.gradle &&
             grep -E "minSdkVersion|compileSdkVersion|targetSdkVersion" android/variables.gradle &&
             sed -i "s/versionCode 1/versionCode $((GITHUB_RUN_NUMBER+100))/" android/app/build.gradle &&
@@ -116,6 +117,13 @@ jobs:
           for mode in native access plain; do
             if attempt $mode; then built=1; echo "BUILT with mode=$mode"; break; fi
           done
+          if [ $built = 0 ]; then
+            # the "Hi Mayra" speech add-on must never cost the whole build: try once more without it
+            export SKIP_SPEECH=1
+            for mode in native access plain; do
+              if attempt $mode; then built=1; echo "BUILT without the speech add-on, mode=$mode"; break; fi
+            done
+          fi
           if [ $built = 0 ]; then
             for p in capacitor-call-number @capacitor-community/contacts @anuradev/capacitor-background-mode; do
               npm uninstall "$p" --legacy-peer-deps || true
