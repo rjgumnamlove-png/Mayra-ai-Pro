@@ -5646,7 +5646,7 @@ async function waPkgFor(phone,account){
   return{ask:true,cc:cc}}   // two WhatsApps and nothing saved for this country: ask, never guess
 try{TOOLS[0].functionDeclarations.push(
   {name:'whatsapp_accounts',description:'Remember which WhatsApp app (normal or business) has the phone number of which country, after the user tells you (e.g. "Pakistani number is on normal WhatsApp, Saudi on business"). Call once per country he mentions.',parameters:{type:'OBJECT',properties:{country_code:{type:'STRING',description:'country calling code digits, e.g. 92 for Pakistan, 966 for Saudi Arabia'},app:{type:'STRING',enum:['normal','business']}},required:['country_code','app']}},
-  {name:'whatsapp_voice',description:'Send a WhatsApp VOICE NOTE in your own live voice (not a text message). Use when he says send a voice / وائس / آواز میں پیغام to someone on WhatsApp. If he has not said what to say, ask only that, in a few words. Once you know the person and the words, call this at once — no read-back, no extra talk. After you call this, the recording starts: then say ONLY the message itself, addressed to that person, nothing before or after.',parameters:{type:'OBJECT',properties:{contact:{type:'STRING'},number:{type:'STRING'},message:{type:'STRING',description:'the exact words to speak in the voice note, as he dictated them, only turned into direct speech to that person (he says "usay kehna sunao kaise ho kya kar rahe ho" → "سناؤ کیسے ہو، کیا کر رہے ہو؟"). Do NOT add the contact\'s name, a greeting, or anything of your own unless he asked for it (e.g. "naam le kar" / "salam kar ke").'},account:{type:'STRING',enum:['normal','business'],description:'only if he named which WhatsApp'}},required:['message']}}
+  {name:'whatsapp_voice',description:'Send a WhatsApp VOICE NOTE in your own live voice (not a text message). Use when he says send a voice / وائس / آواز میں پیغام to someone on WhatsApp. If he has not said what to say, ask only that, in a few words. Once you know the person and the words, call this at once — no read-back, no extra talk. After you call this, the recording starts: then say ONLY the message itself, addressed to that person, nothing before or after.',parameters:{type:'OBJECT',properties:{contact:{type:'STRING'},number:{type:'STRING'},message:{type:'STRING',description:'the exact words to speak in the voice note, as he dictated them, only turned into direct speech to that person (he says "usay kehna sunao kaise ho kya kar rahe ho" → "سناؤ کیسے ہو، کیا کر رہے ہو؟"). ALWAYS write it in the real script of its language (Urdu in Urdu letters, Hindi in Devanagari, Bangla in Bangla letters, Arabic in Arabic) — never in Roman letters, or it is pronounced wrongly. If he asks for the voice in another language (e.g. "Bangla mein"), translate his words into that language and write them in its own script. Do NOT add the contact\'s name, a greeting, or anything of your own unless he asked for it (e.g. "naam le kar" / "salam kar ke").'},account:{type:'STRING',enum:['normal','business'],description:'only if he named which WhatsApp'}},required:['message']}}
 )}catch(e){}
 const VN={phase:'',q:[],name:'',pkg:'',msg:'',t0:0,aud:0,timer:null,micOff:false};
 window.__vnActive=()=>!!VN.phase;
@@ -6016,7 +6016,7 @@ function appHome(){try{closeSide()}catch(e){}try{const g=$('pg');if(g)g.classLis
 const _toolAPP=tool;
 tool=async function(n,a){
   a=a||{};
-  if(n==='open_app'&&/mayra|maira|myra|مائرہ|ماہرہ|مایرہ|میرا|yourself|self/i.test(String(a.app||'')))n='open_mayra';
+  if(n==='open_app'&&/^\s*(mayra|maira|myra|mayra ai|mayra ai pro|مائرہ|ماہرہ|مایرہ|yourself|self|your own app|your app)\s*$/i.test(String(a.app||'')))n='open_mayra';
   if(n==='open_mayra'){
     appHome();
     const MA=plug('MayraAccess');
@@ -6520,7 +6520,9 @@ tool=async function(n,a){
   // she watches the screen while she works in WhatsApp; sharing starts while her voice is being prepared (no extra wait),
   // and is finished before WhatsApp opens, so Android's sharing box can never cover the mic button
   let many=false;try{if(a.contact&&!/\d{7,}/.test(String(a.number||'').replace(/\D/g,'')))many=vnCands(String(a.contact)).length>1}catch(e){}
-  try{if(!many&&NATIVE&&!(typeof scrIsOn==='function'&&scrIsOn())){const t0=Date.now();
+  try{let inFront=true;try{await frontPoll()}catch(e){}try{inFront=ownInFront()}catch(e){}
+    if(!inFront)dbg('voice note: he is in another app (WhatsApp) — no screen-sharing box, she uses her accessibility eyes instead, so Mayra does not jump to the front');
+    if(inFront&&!many&&NATIVE&&!(typeof scrIsOn==='function'&&scrIsOn())){const t0=Date.now();
     await Promise.race([_toolVNT.call(this,'share_screen',{on:true}),zz(5000)]);dbg('voice note: screen sharing on ('+(Date.now()-t0)+'ms)')}}catch(e){}
   let r;try{r=await _toolVNT.apply(this,arguments)}catch(e){VNT.active=false;throw e}
   if(!r||r.status!=='recording is ready'){VNT.active=false;return r}
@@ -7356,11 +7358,21 @@ function a11mFrame(e){try{if(!A11M.on||!ctx||!e||!e.d)return;A11M.frames++;
         try{toast('🎮 This phone gives the mic only to the game right now — Mayra cannot hear you until the game mic is off')}catch(x){}}}
     else{if(A11M.silentSince&&A11M.warned)dbg('game mic: Mayra hears you again');A11M.silentSince=0;A11M.warned=false}
     // no earphones: while she is speaking, her own voice from the speaker would come back in — hold the mic (half-duplex)
-    if(!A11M.hs&&next>ctx.currentTime+0.05)return;
     const bin=atob(e.d),n=bin.length>>1,i16=new Int16Array(n);for(let i=0;i<n;i++){const lo=bin.charCodeAt(2*i),hi=bin.charCodeAt(2*i+1);let v=(hi<<8)|lo;if(v>32767)v-=65536;i16[i]=v}
     // 16 kHz → the page's audio rate, so the normal path (and its checks) treats it like any mic frame
     const R=ctx.sampleRate/16000,m=Math.floor(n*R),f=new Float32Array(m);
     for(let j=0;j<m;j++){const x=j/R,k=Math.floor(x),t=x-k,a=i16[k]||0,b=i16[Math.min(n-1,k+1)]||0;f[j]=(a+(b-a)*t)/32768}
+    if(!A11M.hs&&next>ctx.currentTime+0.05){
+      // (2026-12-05) she is speaking: her own voice is not sent back, but HIS clear voice (much louder than her echo) still stops her
+      if(VN.phase||VNT.active)return;
+      let en=0;for(let i=0;i<f.length;i+=8)en+=f[i]*f[i];const lv=Math.min(1,Math.sqrt(en/(f.length/8))*7),sec=f.length/ctx.sampleRate;
+      A11M.eAvg=A11M.eAvg==null?lv:A11M.eAvg;const thr=Math.max(0.32,A11M.eAvg*2.8);
+      if(lv>thr)A11M.hot=(A11M.hot||0)+sec;else{A11M.hot=Math.max(0,(A11M.hot||0)-sec*0.5);A11M.eAvg=A11M.eAvg*0.95+lv*0.05}
+      A11M.bb=(A11M.bb||[]);A11M.bb.push(f);if(A11M.bb.length>12)A11M.bb.shift();
+      if(A11M.hot>=0.28&&Date.now()-(BG.last||0)>1500){BG.last=Date.now();A11M.hot=0;dbg('barge-in: he spoke over Mayra (background mic) — she stops');
+        BG.self=true;try{flush()}finally{BG.self=false}BG.drop=Date.now()+1800;const b=A11M.bb.splice(0);b.forEach(x=>{try{onMic(x)}catch(z){}})}
+      return}
+    A11M.hot=0;A11M.bb=[];
     onMic(f)}catch(err){}}
 setInterval(async function(){try{
   const P=plug('MayraBubble');if(A11M.on&&P&&P.headset){try{const r=await P.headset();A11M.hs=!!(r&&r.on)}catch(e){}}
@@ -8315,6 +8327,128 @@ tool=async function(n,a){if(n==='scanner'){if(a&&a.on===false)return scnOff('too
   return _toolSCN.apply(this,arguments)};
 const _sxSCN=sysExtra;
 sysExtra=function(){return _sxSCN.apply(this,arguments)+' CAMERA vs SCANNER: "camera on / camera kholo" = camera_control (plain camera). "scanner on / scan karo / scanner chalao" = the scanner tool (scan view, you keep identifying things). Never mix them up.'};
+/* VNFIX + WAROWS + STOPWORD (2026-12-05) — his test:
+   (1) "send a voice to the first/top chat" — she did not know which chat is first, second, third;
+   (2) the voice note waited ~10 s before the mic was pressed;
+   (3) the voice note was fast and words came out wrong ("ٹھیک" → "thak hai") — Roman letters were read like English;
+   (4) "ruko / meri baat suno" did not stop her long answer. */
+// (1) chats by position in the WhatsApp list
+async function waRowsMap(MA,pkg){let m=await getMap(MA);
+  if(!/whatsapp/.test(m.app||'')){try{await MA.openApp({pkg:pkg})}catch(e){}await zz(1600);m=await getMap(MA)}
+  for(let i=0;i<3&&/whatsapp/.test(m.app||'')&&waChatOpen(m);i++){try{await MA.uiGlobal({action:'back'})}catch(e){}await zz(700);m=await getMap(MA)}
+  const tab=(m.items||[]).find(x=>/^(chats|چیٹس|चैट|চ্যাট)$/i.test(String(x.text||x.desc||'').trim())&&x.tap);
+  if(tab&&!(m.items||[]).some(x=>/contact_name/.test(x.id||''))){try{await MA.uiTapAt({x:tab.x,y:tab.y})}catch(e){}await zz(800);m=await getMap(MA)}
+  return m}
+function waRows(m){const it=m.items||[];
+  let rows=it.filter(x=>/conversations_row_contact_name|contact_name$/.test(x.id||'')&&(x.text||x.desc));
+  if(!rows.length)rows=it.filter(x=>x.tap&&x.y>14&&x.y<90&&String(x.text||x.desc||'').trim().length>1&&!/^(chats|updates|communities|calls|status|search|archived|unread|favourites|groups|all|\+?\d+)$/i.test(String(x.text||x.desc||'').trim()));
+  rows=rows.filter(x=>!/^archived$/i.test(String(x.text||'').trim())).sort((a,b)=>a.y-b.y);
+  const msg=it.filter(x=>/single_msg_tv|conversations_row_message|msg_from_tv/.test(x.id||''));
+  return rows.map((r,i)=>{const lm=msg.find(z=>z.y>r.y&&z.y-r.y<6);return{n:i+1,name:String(r.text||r.desc).trim(),last:lm?String(lm.text||'').slice(0,50):'',x:r.x,y:r.y}})}
+try{TOOLS[0].functionDeclarations.push({name:'whatsapp_rows',description:'WhatsApp chat LIST by position, as he sees it on the WhatsApp home screen (top = 1st). action "list": tell which chats are showing, in order (1st, 2nd, 3rd…) with their names/numbers and last message. action "open": open the chat at position n ("pehli / upar wali chat" = 1, "doosri" = 2, "teesri" = 3). After it opens, use whatsapp_chat (send_voice / send_text) for "this chat". account: normal or business (default: the one he uses / normal).',parameters:{type:O,properties:{action:{type:S},n:{type:'NUMBER'},account:{type:S}},required:['action']}})}catch(e){}
+const _toolWAR=tool;
+tool=async function(n,a){if(n!=='whatsapp_rows')return _toolWAR.apply(this,arguments);
+  const MA=await maOk();if(!MA)return{error:'Accessibility is not enabled'};
+  let pkg=/bus/i.test(String(a&&a.account||''))?WA.B:WA.N;try{const cur=(await getMap(MA)).app;if(/whatsapp/.test(cur||'')&&!a.account)pkg=cur}catch(e){}
+  const m=await waRowsMap(MA,pkg);if(!/whatsapp/.test(m.app||''))return{error:'WhatsApp did not open'};
+  const rows=waRows(m);if(!rows.length)return{error:'no chats could be read on the WhatsApp screen',note:'Look at the screen (share it) and tell him honestly.'};
+  const list=rows.slice(0,10).map(r=>r.n+'. '+r.name+(r.last?' — '+r.last:''));
+  if(String(a.action||'list')!=='open')return{chats_in_order:list,note:'1 = top of the list. Tell him in his words.'};
+  const k=Math.max(1,Math.round(+a.n||1)),r=rows[k-1];if(!r)return{error:'there are only '+rows.length+' chats showing',chats_in_order:list};
+  try{await MA.uiTapAt({x:r.x,y:r.y})}catch(e){}await zz(1100);let m2=await getMap(MA);
+  if(!waChatOpen(m2)){await zz(800);m2=await getMap(MA)}
+  const ok=waChatOpen(m2);try{if(ok){LASTWA.head=r.name;LASTWA.app=m2.app;LASTWA.at=Date.now();VN.name=r.name}}catch(e){}
+  dbg('whatsapp: opened chat #'+k+' «'+r.name+'» '+(ok?'✓':'(not confirmed)'));
+  return ok?{opened:r.name,position:k,note:'This chat is open now. For a voice or text to it, use whatsapp_chat (send_voice / send_text) right away — no extra talk.'}:{error:'tapped «'+r.name+'» but the chat did not open',chats_in_order:list}};
+// (3) prepared voice: real script + calm, clear pace
+const ROMAN_UR=/\b(hai|hain|ho|ko|ke|ki|ka|mein|main|nahi|nai|theek|thik|kar|karo|kardo|raha|rahi|rahe|gaya|gaye|gayi|dena|de|do|tum|tumhe|tumhare|aap|apko|paise|bhai|jaan|kya|kaise|kab|abhi|jab|to|toh|bhej|dunga|dungi|wala|wali|acha|accha|yaar)\b/gi;
+async function vnScriptFix(text){const t=String(text||'').trim();if(!t)return t;
+  const lat=(t.match(/[A-Za-z]/g)||[]).length,oth=(t.match(/[؀-ۿऀ-৿]/g)||[]).length;
+  const hits=(t.match(ROMAN_UR)||[]).length;if(oth>lat||lat<4||hits<2)return t;           // English stays English
+  const key=gemKey();if(!key)return t;
+  const L=(typeof appLangName==='function'&&appLangName())||'Urdu';const hindi=/hindi|nepali/i.test(L);
+  const ask='Rewrite this '+(hindi?'Roman Hindi':'Roman Urdu')+' message in '+(hindi?'Devanagari (Hindi) script':'Urdu script')+'. Keep exactly the same words and meaning, fix only the spelling into that script, keep English names as they are. Output only the rewritten text.\n\n'+t;
+  for(const m of ['gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash-lite']){
+    try{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),4500);
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+encodeURIComponent(key),{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:ask}]}],generationConfig:Object.assign({temperature:0.1,maxOutputTokens:300},/2\.5/.test(m)?{thinkingConfig:{thinkingBudget:0}}:{})})});
+      clearTimeout(to);if(!r.ok)continue;const j=await r.json();const o=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(x=>x.text||'').join('').trim();
+      if(o&&/[؀-ۿऀ-ॿ]/.test(o)){dbg('voice note: Roman words written in '+(hindi?'Hindi':'Urdu')+' letters for a correct voice');return o}}catch(e){}}
+  return t}
+const _vnTTSFIX=vnTTS;
+vnTTS=async function(text){const t0=Date.now();const fixed=await vnScriptFix(emojiOff(text));
+  const styled=fixed;
+  // the speech service and the separate live voice race: whichever is ready first is used (the wait before the mic is shorter)
+  return await new Promise(function(ok,no){let done=false,fails=0,err=null;
+    const win=function(v,who){if(done)return;done=true;dbg('voice note: voice ready in '+((Date.now()-t0)/1000).toFixed(1)+'s ('+who+')');ok(v)};
+    const lose=function(e){fails++;err=err||e;if(fails>=2&&!done){done=true;no(err)}};
+    _vnTTSFIX.call(this,styled).then(v=>win(v,'speech service'),lose);
+    setTimeout(function(){if(done)return;vnSideVoice(fixed,20000).then(v=>win(v,'live voice'),lose)},3000)})};
+// calm pace for the speech service: a short style line in front of the words (it is not read aloud)
+(function(){const orig=window.fetch;window.fetch=function(u,o){try{if(typeof u==='string'&&/-tts:generateContent/.test(u)&&o&&typeof o.body==='string'){const b=JSON.parse(o.body);
+      const p=b.contents&&b.contents[0]&&b.contents[0].parts&&b.contents[0].parts[0];
+      if(p&&typeof p.text==='string'&&!/^Say /.test(p.text)){p.text='Say this like a warm young woman talking to a friend, at a relaxed, unhurried pace, every word clear and correctly pronounced: '+p.text;o=Object.assign({},o,{body:JSON.stringify(b)})}}}catch(e){}
+    return orig.call(this,u,o)}})();
+// (4) "ruko / meri baat suno / bas" stops her long answer at once
+const STOP_RX=/(^|\s)(ruko|ruk\s*jao|ruk\s*ja|rukk?o|bas\s*karo|bas|chup|chup\s*karo|stop|wait|suno|meri\s*baat\s*suno|ek\s*minute|ek\s*second|رکو|رک\s*جاؤ|رکو\s*ذرا|بس|بس\s*کرو|چپ|چپ\s*کرو|سنو|میری\s*بات\s*سنو|ایک\s*منٹ|रुको|बस|चुप|सुनो|থামো|শোনো|চুপ)(\s|$|[.!?،۔])/i;
+const _cvcSTOP=checkVoiceCommand;
+checkVoiceCommand=function(tx){try{const playing=ctx&&next>ctx.currentTime+0.05;
+    if(playing&&!(VN.phase||VNT.active)&&STOP_RX.test(String(tx||''))&&Date.now()-(BG.last||0)>1200){BG.last=Date.now();dbg('stop: he said «'+String(tx).trim().slice(0,30)+'» — she stops at once');
+      BG.self=true;try{flush()}finally{BG.self=false}BG.drop=Date.now()+1200;
+      try{if(live&&ws&&ws.readyState===1)send({realtimeInput:{text:'[App note: he interrupted you ("'+String(tx).trim().slice(0,40)+'"). Stop your previous answer completely; listen to what he says now and answer only that, briefly.]'}})}catch(e){}}}catch(e){}
+  return _cvcSTOP.apply(this,arguments)};
+const _sxVNF=sysExtra;
+sysExtra=function(){return _sxVNF.apply(this,arguments)+' WHATSAPP LIST: "pehli / upar wali / top chat", "doosri", "teesri" = whatsapp_rows (open, n); "kaun kaun si chats hain" = whatsapp_rows (list). INTERRUPTION: if he says ruko / suno / bas / stop while you are talking, stop at once and listen; keep answers short so he can talk.'};
+/* STAYPUT (2026-12-05): his test — he was in WhatsApp, asked for a voice/message, and Mayra's own app jumped to the front
+   (Android's screen-sharing box opens inside Mayra), then WhatsApp opened again and she searched. Now: in a voice note
+   she does not start screen sharing while he is in another app (her accessibility eyes read WhatsApp), and whenever
+   sharing has to ask Android from another app, the app he was in is brought straight back afterwards. */
+const _shareSP=shareScreen;
+shareScreen=async function(on,why){let prev='';
+  try{if(on&&why!=='open'&&!(typeof scrIsOn==='function'&&scrIsOn())){try{await frontPoll()}catch(e){}if(typeof ownInFront==='function'&&!ownInFront()&&FRONT.app&&!/mayraai/.test(FRONT.app))prev=FRONT.app}}catch(e){}
+  const r=await _shareSP.apply(this,arguments);
+  if(prev){try{const MA=plug('MayraAccess');if(MA&&MA.openApp){await zz(400);await MA.openApp({pkg:prev});dbg('screen sharing: back to '+prev+' (where he was)')}}catch(e){}}
+  return r};
+const _autoSP=autoScreenForApp;
+autoScreenForApp=function(tx){try{if(typeof ownInFront==='function'&&!ownInFront())return}catch(e){}return _autoSP.apply(this,arguments)};   // he is in another app: no automatic sharing box
+const _sxSP=sysExtra;
+sysExtra=function(){return _sxSP.apply(this,arguments)+' WHEN HE IS ALREADY IN WHATSAPP: do the task right there — whatsapp_chat for the chat that is open, whatsapp_rows for the list, whatsapp_voice / open_whatsapp for a named person (they open that chat directly). Do not open your own app or ask for screen sharing first; you read WhatsApp through accessibility.'};
+/* EYESON + NOJUMP (2026-12-05 b) — his test: screen sharing was ALREADY on, he was in WhatsApp, and Mayra still ran to her
+   own app. One real cause: "میرا" (= "my") in "میرا واٹس ایپ" was read as "Mayra" → open_mayra. Fixed above. Also:
+   - open_mayra only when he really asked her to come back (apni app / wapas aao / home); never in the middle of a WhatsApp task;
+   - if Mayra still comes to the front during a WhatsApp task, she goes straight back to where he was, and the log says
+     which step did it (so the cause can be found);
+   - "open TikTok / Instagram / any app": screen sharing starts first, fast, so she watches where she goes, what she
+     types and what she searches. */
+const NJ={task:0,lastTool:'',lastToolAt:0,back:0,running:0};
+const _toolNJ=tool;
+tool=async function(n,a){
+  if(n==='open_mayra'||(n==='open_app'&&/^\s*(mayra|maira|myra|mayra ai|mayra ai pro|مائرہ|ماہرہ|مایرہ|yourself|self|your own app|your app)\s*$/i.test(String(a&&a.app||'')))){
+    const said=(typeof heardRecent==='function'?heardRecent(25000):'')+' '+String(tu||'');
+    const asked=/(apni|apna|اپنی|اپنا|wapas|wapis|واپس|home|ہوم|yourself|khud|خود|mayra\s*(app|ایپ)|مائرہ\s*(ایپ|کھول))/i.test(said);
+    if(!asked||NJ.running>0){dbg('open_mayra skipped: '+(asked?'a WhatsApp step is still running':'he did not ask to come back to Mayra'));
+      return{ok:false,skipped:true,message:'He did not ask you to open your own app. Stay where he is (the screen he is on) and do his task there.'}}}
+  if(n==='open_app'&&a&&a.app){const x=String(a.app).replace(/^\s*(میرا|میری|میرے|mera|meri|mere|my)\s+/i,'').trim();const UR={'واٹس ?ایپ':'whatsapp','ٹک ?ٹاک':'tiktok','یو ?ٹیوب':'youtube','فیس ?بک':'facebook','انسٹا(گرام)?':'instagram','سنیپ( ?چیٹ)?':'snapchat','کروم':'chrome','میسنجر':'messenger','میپس?|نقشہ':'maps'};
+    let y=x;for(const k in UR){if(new RegExp('^('+k+')$').test(x.replace(/\s+/g,' ').trim())){y=UR[k];break}}
+    if(y&&y!==a.app)a=Object.assign({},a,{app:y})}
+  if(/^whatsapp_|^open_whatsapp$/.test(n))NJ.task=Date.now();
+  NJ.lastTool=n;NJ.lastToolAt=Date.now();
+  if(n==='open_app'&&live&&NATIVE&&!(typeof scrIsOn==='function'&&scrIsOn())&&plug('MayraMedia')){
+    const t0=Date.now();try{await Promise.race([shareScreen(true,'open'),zz(6000)])}catch(e){}
+    dbg('open app: screen sharing '+((typeof scrIsOn==='function'&&scrIsOn())?'on':'not on')+' first, so she sees where she goes ('+(Date.now()-t0)+'ms)')}
+  const wa=/^whatsapp_|^open_whatsapp$/.test(n);if(wa)NJ.running++;
+  try{return await _toolNJ.call(this,n,a)}finally{if(wa)NJ.running=Math.max(0,NJ.running-1)}};
+// watchdog: Mayra came to the front by herself during a WhatsApp task → straight back, and log the step that did it
+setInterval(async function(){try{
+  if(!live||!NATIVE)return;const busy=(VN.phase||VNT.active||NJ.running>0);if(!busy)return;
+  if(!(FRONT.app&&Date.now()-FRONT.at<3000&&/mayraai/.test(FRONT.app)))return;
+  if(Date.now()-NJ.back<8000)return;
+  const said=(typeof heardRecent==='function'?heardRecent(10000):'');if(/(apni|اپنی|wapas|واپس|home|ہوم)/i.test(said))return;
+  const wa=(typeof LASTWA!=='undefined'&&LASTWA.app)||(VN.pkg)||WA.N;NJ.back=Date.now();
+  dbg('no-jump: Mayra came to the front during the WhatsApp task (last step: '+NJ.lastTool+' '+((Date.now()-NJ.lastToolAt)/1000).toFixed(1)+'s ago) — going straight back to '+wa);
+  const MA=plug('MayraAccess');if(MA&&MA.openApp)await MA.openApp({pkg:wa})}catch(e){}},1200);
+const _sxNJ=sysExtra;
+sysExtra=function(){return _sxNJ.apply(this,arguments)+' "میرا" in his sentence usually means "my" (میرا واٹس ایپ = my WhatsApp), not your name. Never open your own app unless he clearly asks you to come back.'};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
