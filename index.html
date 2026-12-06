@@ -170,11 +170,11 @@ body.drm #edgeA .ring .l0,body.drm #edgeB .ring .l0{background:conic-gradient(#0
 </div>
 <p class="small ntHow">When someone else talks to her, Mayra notices that it is not your voice: she stays polite and friendly with them, keeps your private things private and does not do phone tasks (messages, calls) for them. It is a good guess, not a lock: a very similar voice, a cold or a noisy room can fool it.</p>
 </details>
-<details id="wkDet" class="ntDet ovDet"><summary>👂 Hi Mayra <span id="wkBadge" class="ntBadge">OFF</span></summary>
+<details id="wkDet" class="ntDet ovDet"><summary>👂 Mayra Wake Up <span id="wkBadge" class="ntBadge">OFF</span></summary>
 <div class="ntAsst" id="wkBox"><label class="ovSw"><span class="ovSwTxt"><i class="myAv" aria-hidden="true"></i>Wake Mayra with my voice</span><input type="checkbox" id="wkOn"><span class="ovKnob" aria-hidden="true"></span><b class="ovOnOff" id="wkOnOff" data-noi18n>OFF</b></label>
 <p class="small" id="wkStatus">Off.</p>
 </div>
-<p class="small ntHow">Say “Hi Mayra” (or “Hey Mayra”, “Hello Mayra”) — even when the app is closed — and Mayra opens and answers. A small “Mayra listening” notice stays in the notification bar while it is on. It listens on the phone itself (nothing is sent anywhere until she opens), pauses during a talk, and stops by itself when the battery is below 15%. · ایپ بند ہو تب بھی “ہائے مائرہ” کہیں، وہ کھل کر جواب دے گی۔</p>
+<p class="small ntHow">Say “Mayra Wake Up” (or “Hey Mayra Wake Up”) on its own, with a short pause — even when the app is closed — (she does not wake inside a longer sentence, while a video or song plays, or while another app uses the mic: voice notes, voice typing, calls) and Mayra opens and answers. A small “Mayra listening” notice stays in the notification bar while it is on. It listens on the phone itself (nothing is sent anywhere until she opens), pauses during a talk, and stops by itself when the battery is below 15%. · ایپ بند ہو تب بھی “مائرہ ویک اپ” کہیں، وہ کھل کر جواب دے گی۔</p>
 </details>
 <details id="trnDet" class="ntDet trnDet"><summary>🎓 Train Mayra <span id="trnBadge" class="ntBadge">0</span></summary>
 <div class="ntAsst" id="trnBox"><div class="trnTop"><i class="myAv" aria-hidden="true"></i><b>Teach Mayra by showing her</b></div>
@@ -1337,7 +1337,7 @@ async function startVideo(kind){
   stopVideo();
   if(kind==='scr'&&NATIVE&&plug('MayraMedia')){try{await startScreenNative();$('bScr').classList.add('on');toast('Screen sharing is on. You can switch apps and say “Mayra” to ask about the screen.')}catch(e){toast('Screen sharing was cancelled or is not available.')}return}
   try{let st;
-    if(kind==='cam')st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}},audio:false});
+    if(kind==='cam')st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:false});   /* (2026-12-06) sharper picture so zoom can read far things */
     else{if(!navigator.mediaDevices.getDisplayMedia){toast('Screen sharing is not supported inside Android WebView apps. It works in desktop browsers.');return}st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})}
     if(kind==='cam')camStream=st;else scrStream=st;
     pv.style.transform=(kind==='cam'&&facing==='user')?'scaleX(-1)':'none';pv.srcObject=st;pv.style.display='block';await pv.play().catch(()=>{});
@@ -1888,7 +1888,7 @@ setTimeout(function(){batCheck().catch(function(){})},8000);
     if(missing.length&&!running&&started)h+='<div class="pwn">If no pop-up appears, open phone Settings → Apps → Mayra AI → Permissions and allow it there.</div>';
     const auto=lsG('mayra_autostart')==='1';
     h+='<label class="pwa"><input type="checkbox" id="pwAuto" '+(auto?'checked':'')+'> Start talking when the app opens</label>'+
-       '<div class="pwh">Hands-free: just say “Hi Mayra” — she wakes up by her name (turn on 👂 Hi Mayra in the side menu) · بس کہیں “ہائے مائرہ”</div>';
+       '<div class="pwh">Hands-free: just say “Mayra Wake Up” — she wakes up (turn on 👂 Mayra Wake Up in the side menu) · بس کہیں “مائرہ ویک اپ”</div>';
     h+='<button class="pwb" id="pwGo" '+(running?'disabled':'')+'>'+(running?'Waiting for your answer…':(first&&!started?'Continue':'Done'))+'</button>';
     $('pwBody').innerHTML=h;
     $('pwAuto').onchange=function(){lsS('mayra_autostart',this.checked?'1':'0');try{$('autoSt').checked=this.checked}catch(e){}};
@@ -1939,7 +1939,7 @@ setTimeout(function(){batCheck().catch(function(){})},8000);
     const box=document.createElement('div');
     box.innerHTML='<button class="btn secondary" id="pwBtn">🔐 Permissions</button>'+
       '<label><input type="checkbox" id="autoSt"> ▶️ Start talking when the app opens</label>'+
-      '<p class="small" id="autoHint" style="cursor:pointer">Hands-free: just say “Hi Mayra” — she wakes up by her name (turn on 👂 Hi Mayra in the side menu) · بس کہیں “ہائے مائرہ”</p>';
+      '<p class="small" id="autoHint" style="cursor:pointer">Hands-free: just say “Mayra Wake Up” — she wakes up (turn on 👂 Mayra Wake Up in the side menu) · بس کہیں “مائرہ ویک اپ”</p>';
     anchorEl.after(box);
     try{$('autoHint').onclick=function(){const d=$('wkDet');if(d){d.open=true;setTimeout(function(){d.scrollIntoView({behavior:'smooth',block:'center'})},120)}}}catch(e){}
     $('autoSt').checked=lsG('mayra_autostart')==='1';
@@ -6170,7 +6170,7 @@ const FEAT_EXTRA=[
  ['⏺️ Recording','"Recording start karo" / "band karo": screen video with both voices saved in the gallery (Movies/Mayra). Works from inside any app or game, no need to come back to Mayra.'],
  ['📱 Screen sharing','She can look at his phone screen live to help ("meri screen dekho"), read it and tap for him with Accessibility.'],
  ['🌐 Languages','The app text can be Urdu/English, Hindi, Bangla, Nepali or Arabic (globe button on the first screen and in the side menu). The language she speaks is chosen in the side menu: 24 languages (Urdu, Pashto, Balochi, Sindhi, Saraiki, Punjabi, English, Urdu+English, Hindi, Hinglish, Bangla, Bangla Bangladesh, Nepali, Arabic, Persian, Dari, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Odia, Assamese); she greets and talks in the chosen one.'],
- ['👂 Hi Mayra','Side menu switch: when on, saying "Hi Mayra" (or Hey/Hello Mayra) opens the app even when it is closed, and you answer at once with a short natural reply. It listens on the phone only, pauses during a talk, stops below 15% battery.'],
+ ['👂 Mayra Wake Up','Side menu switch: when on, saying "Mayra Wake Up" on its own opens the app even when it is closed, and you answer at once with a short natural reply. It listens on the phone only, pauses during a talk, stops below 15% battery.'],
  ['🔊 Both speakers','Voice and Volume switch: your voice comes from the top and bottom speakers (stereo phones). If you start hearing yourself and stopping, he can turn it off.'],
  ['🔊 Voices','30 voices (female and male) in Voice and Volume.'],
  ['🔍 Scanner','Say "scanner on" (scanner chalao): the back camera opens full screen with a moving scan line and she names and explains everything you point it at — what it is, brand, text, use, and she searches if unsure (Google search switch). Tap the screen to scan again; say "scanner band karo" or tap ✕ to close. "Camera on" opens the plain camera.'],
@@ -7907,7 +7907,7 @@ const VPV_LINE={en:'Hi! I am Mayra. Tell me, what shall we talk about today?',hi
       const a=new Audio(URL.createObjectURL(blob));VPV.aud=a;a.volume=1;await a.play();b.textContent='🔊 '+v}
     catch(e){toast('🔇 '+(/quota|429/.test(String(e))?'آواز کا نمونہ ابھی نہیں بن سکا (مفت کوٹہ ختم) — تھوڑی دیر بعد':'آواز کا نمونہ نہیں بن سکا')+'');dbg('voice sample: '+e)}
     finally{VPV.busy=false;setTimeout(function(){b.textContent=lab},2500)}}}catch(e){}})();
-/* WAKE (2026-12-04): "Hi Mayra" wakes her even when the app is closed (MayraSpeech + MayraWakeService, own process).
+/* WAKE (2026-12-04): "Mayra Wake Up" wakes her even when the app is closed (MayraSpeech + MayraWakeService, own process).
    The service listens only while the switch is on and no talk is running; a wake opens the app and starts the talk
    with a short natural answer. STEREO: optional "both speakers" while she talks. Both are off by default. */
 const WK={K:'mayra_wake_on',running:false,last:0,warned:false};
@@ -7916,22 +7916,22 @@ function wkP(){try{return NATIVE?plug('MayraSpeech'):null}catch(e){return null}}
 async function wkRun(want){const P=wkP();if(!P||!P.start){if(!WK.warned&&want){WK.warned=true;dbg('hi mayra: this APK has no wake service yet (new build needed)')}return false}
   try{if(want)await P.start();else await P.stop();WK.running=want;dbg('hi mayra: listening '+(want?'on':'paused/off'));return true}catch(e){dbg('hi mayra: '+e);WK.running=false;return false}}
 async function wkPaint(){try{const on=wkOn();$('wkOn').checked=on;$('wkOnOff').textContent=on?'ON':'OFF';$('wkBadge').textContent=on?'ON':'OFF';$('wkBadge').classList.toggle('on',on);
-  let t=on?'✓ On — say “Hi Mayra”. Paused while you talk to her.':'Off.';const P=wkP();
+  let t=on?'✓ On — say “Mayra Wake Up”. Paused while you talk to her.':'Off.';const P=wkP();
   if(!P||!P.state)t=on?'This app build has no wake service yet — it works after the next APK build.':t;
   else{try{const st=await P.state();if(on&&!(st.lib&&st.model))t='This app build has no speech model yet (it is added at build time) — it works after the next APK build.';else if(on&&st.error)t='⚠️ '+st.error+' — open Mayra once and turn it off and on again.'}catch(e){}}
   $('wkStatus').textContent=t}catch(e){}}
 (function(){try{$('wkOn').onchange=function(){try{localStorage.setItem(WK.K,this.checked?'1':'0')}catch(e){}
-    if(this.checked){if(!live)wkRun(true);toast('👂 Hi Mayra: on')}else{wkRun(false);toast('👂 Hi Mayra: off')}setTimeout(wkPaint,800)};
+    if(this.checked){if(!live)wkRun(true);toast('👂 Mayra Wake Up: on')}else{wkRun(false);toast('👂 Mayra Wake Up: off')}setTimeout(wkPaint,800)};
   $('wkDet').addEventListener('toggle',wkPaint);wkPaint()}catch(e){}})();
 // listening is paused during a talk (the mic belongs to the talk) and comes back after it; it is only started while Mayra is on screen
 setInterval(function(){try{if(!wkOn()||!NATIVE)return;
   if(live&&WK.running)wkRun(false);
   else if(!live&&!WK.running&&document.visibilityState==='visible'&&Date.now()-WK.last>8000){WK.last=Date.now();wkRun(true)}
-  if(!live&&WK.running)wkCheck()}catch(e){}},2000);   /* "Hi Mayra" said while Mayra is already open */
+  if(!live&&WK.running)wkCheck()}catch(e){}},2000);   /* "Mayra Wake Up" said while Mayra is already open */
 async function wkCheck(){try{const P=wkP();if(!P||!P.consumeWake)return;const r=await P.consumeWake();if(!(r&&r.wake))return;
   dbg('hi mayra: woken by voice — starting the talk');
-  if(live){try{send({realtimeInput:{text:'[App note: he just said "Hi Mayra". Answer at once with one very short natural reply, like "جی؟" or "جی بابو", fresh words, then listen.]'}})}catch(e){}return}
-  pendingText='[App note: he just woke you with your name ("Hi Mayra"), the app opened for it. Answer at once with one very short, natural, sweet reply — like "جی بابو؟", "جی جان، بولیں", "yes boss" — in the language you speak with him, fresh each time; then listen. No long greeting.]';
+  if(live){try{send({realtimeInput:{text:'[App note: he just said "Mayra Wake Up". Answer at once with one very short natural reply, like "جی؟" or "جی بابو", fresh words, then listen.]'}})}catch(e){}return}
+  pendingText='[App note: he just woke you with your name ("Mayra Wake Up"), the app opened for it. Answer at once with one very short, natural, sweet reply — like "جی بابو؟", "جی جان، بولیں", "yes boss" — in the language you speak with him, fresh each time; then listen. No long greeting.]';
   setTimeout(function(){try{if(!live&&!$('start').disabled)$('start').click()}catch(e){}},400)}catch(e){}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')setTimeout(wkCheck,300)});
 setTimeout(wkCheck,1800);
@@ -8970,6 +8970,53 @@ tool=async function(n,a){a=a||{};
     }}catch(e){}
   return r};
 
+/* ==== CAMZOOM (2026-12-06): in the scanner or the camera she can zoom in / out by herself when something is too far or
+   too small to read (real camera zoom when the phone allows it, otherwise a sharp digital zoom on the centre), and turn
+   on the torch light in the dark. Zoom goes back to normal when the camera closes. ==== */
+const ZM={f:1,hw:null};
+function zmTrack(){try{return camStream&&camStream.getVideoTracks()[0]}catch(e){return null}}
+function zmPaint(){
+  const f=ZM.f;try{pv.style.transform=((facing==='user'&&camStream)?'scaleX(-1) ':'')+(f>1?'scale('+f+')':'');pv.style.transformOrigin='50% 50%'}catch(e){}
+  try{document.querySelectorAll('#scnOv video').forEach(v=>{v.style.transform=f>1?'scale('+f+')':'';v.style.transformOrigin='50% 50%';v.style.transition='transform .35s ease'})}catch(e){}
+  let b=document.getElementById('zmBadge');const lvl=ZM.hw?ZM.hw.cur/ZM.hw.min:f;
+  if(lvl>1.01){if(!b){b=document.createElement('div');b.id='zmBadge';b.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;padding:6px 12px;border-radius:999px;background:rgba(0,20,40,.65);color:#7ff3ff;font:700 13px system-ui;border:1px solid rgba(95,240,255,.5);pointer-events:none';document.body.appendChild(b)}b.textContent='🔍 '+lvl.toFixed(1)+'x'}
+  else if(b)b.remove()}
+/* frames to her: with digital zoom, send the zoomed centre (cut from the full camera picture, so it stays sharp) */
+const _sendFrameZ=sendFrame;
+sendFrame=function(){
+  if(!(ZM.f>1&&camStream))return _sendFrameZ.apply(this,arguments);
+  if(!live||!ws||ws.readyState!==1||!pv.videoWidth)return;
+  const vw=pv.videoWidth,vh=pv.videoHeight,cw=vw/ZM.f,ch=vh/ZM.f,sx=(vw-cw)/2,sy=(vh-ch)/2;
+  const w=Math.min(768,Math.round(cw*1.5)),h=Math.round(w*ch/cw);fc.width=w;fc.height=h;
+  fc.getContext('2d').drawImage(pv,sx,sy,cw,ch,0,0,w,h);const d=fc.toDataURL('image/jpeg',.75).split(',')[1];lastImg=d;
+  send({realtimeInput:{video:{data:d,mimeType:'image/jpeg'}}})};
+const _stopVideoZ=stopVideo;
+stopVideo=function(){ZM.f=1;ZM.hw=null;const r=_stopVideoZ.apply(this,arguments);zmPaint();return r};
+async function camZoom(a){
+  const tr=zmTrack();if(!tr)return{error:'the camera / scanner is not on',message:'Turn on the scanner or camera first.'};
+  const act=String(a.action||'in').toLowerCase(),res={};
+  if(a.torch!=null||act==='torch_on'||act==='torch_off'){const on=act==='torch_on'||a.torch===true||String(a.torch)==='true';
+    try{const c=tr.getCapabilities?tr.getCapabilities():{};if(c.torch){await tr.applyConstraints({advanced:[{torch:on}]});res.torch=on?'on':'off'}else res.torch='this camera has no torch control'}catch(e){res.torch='could not change the light'}
+    if(/^torch/.test(act))return Object.assign(res,{message:'Tell him in a few words.'})}
+  let caps={};try{caps=tr.getCapabilities?tr.getCapabilities():{}}catch(e){}
+  const step=act==='in'?1.7:act==='out'?1/1.7:1;
+  if(caps.zoom&&caps.zoom.max>caps.zoom.min){   // real camera zoom (optical / sensor)
+    let cur=caps.zoom.min;try{cur=tr.getSettings().zoom||caps.zoom.min}catch(e){}
+    let nz=act==='reset'?caps.zoom.min:act==='set'&&a.level?caps.zoom.min*Number(a.level):cur*step;
+    nz=Math.max(caps.zoom.min,Math.min(caps.zoom.max,nz));
+    try{await tr.applyConstraints({advanced:[{zoom:nz}]});ZM.hw={cur:nz,min:caps.zoom.min,max:caps.zoom.max};ZM.f=1;zmPaint();
+      dbg('camera zoom: '+(nz/caps.zoom.min).toFixed(1)+'x (camera)');
+      return Object.assign(res,{zoom:(nz/caps.zoom.min).toFixed(1)+'x',max:(caps.zoom.max/caps.zoom.min).toFixed(1)+'x',kind:'camera zoom',next:'Look at the next frames (about 1 second) before you answer. If it is still not readable, zoom in again (or ask him to hold steady / come a little closer). Zoom out if the thing no longer fits.'})}catch(e){}}
+  // digital zoom on the centre
+  let f=act==='reset'?1:act==='set'&&a.level?Number(a.level):ZM.f*step;f=Math.max(1,Math.min(4,f||1));ZM.f=f;ZM.hw=null;zmPaint();
+  dbg('camera zoom: '+f.toFixed(1)+'x (digital, centre)');
+  return Object.assign(res,{zoom:f.toFixed(1)+'x',max:'4x',kind:'digital zoom on the centre of the picture',next:'Look at the next frames (about 1 second) before you answer. The zoom shows the CENTRE: if the thing is not in the middle, ask him to point the camera at it. If still not readable, zoom in again or ask him to come a little closer.'})}
+try{TOOLS[0].functionDeclarations.push({name:'camera_zoom',description:'While the scanner or camera is on: zoom in when something is too far or too small to read or recognise, zoom out when it does not fit or he wants the whole view, reset when moving to a new thing. Also the torch light in the dark. Do it yourself when needed, without asking him, then look again before answering.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'in, out, reset, set, torch_on or torch_off'},level:{type:'NUMBER',description:'for set: 1 to 4 (times)'}}}})}catch(e){}
+const _toolZM=tool;
+tool=async function(n,a){if(n==='camera_zoom')return await camZoom(a||{});return _toolZM.apply(this,arguments)};
+const _sxZM=sysExtra;
+sysExtra=function(){return _sxZM.apply(this,arguments)+'\nCAMERA / SCANNER: if a thing is too far or too small to read or recognise, do NOT ask him to zoom: call camera_zoom (action=in) yourself, look at the new frames, and zoom again if needed (up to the max). Zoom out or reset when it does not fit or he moves to something else. In the dark use camera_zoom torch_on.'};
+
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
@@ -9451,7 +9498,7 @@ const PG_ABOUT=`<p class="pg-c abhero"><b>✦ Mayra AI</b>مایرا ایک ار
 
 <div class="pg-c ab abn"><b>🛡️ بچوں کی حفاظت</b>اگر بات کرنے والا خود بتائے کہ وہ بچہ ہے (مثلاً “میری عمر 12 سال ہے”) تو باقی پوری بات میں مائرہ صرف پیاری دوست رہتی ہے — کوئی رومانس نہیں، کسی بھی لیول پر۔ مالک کی آواز (🔐 Owner voice) آن ہو تو پیار والی باتیں صرف آپ کے لیے۔<span class="abex">🗣️ خود بخود — کچھ کرنے کی ضرورت نہیں</span></div>
 <div class="pg-c ab abn"><b>🎧 وائس میسج سمجھنا</b>واٹس ایپ چیٹ کھولیں اور کہیں “اس کا وائس میسج چلاؤ”: مائرہ اسے چلا کر خود سنتی ہے اور ختم ہوتے ہی آپ کی زبان میں بتاتی ہے کہ اس نے کیا کہا — اگر وہ بنگالی، عربی یا کسی اور زبان میں ہو تو ترجمہ کر کے۔<span class="abex">🗣️ “اس کا وائس چلاؤ اور بتاؤ کیا کہہ رہا ہے”</span></div>
-<div class="pg-c ab abn"><b>👂 ہائے مائرہ</b>سائیڈ مینو → “👂 Hi Mayra” آن کریں: ایپ بند ہو یا Exit کر دی ہو، بس کہیں “Hi Mayra” — مائرہ کھل کر فوراً جواب دیتی ہے (“جی بابو؟”)۔ سننا فون کے اندر ہی ہوتا ہے، بات کے دوران رک جاتا ہے، اور بیٹری 15% سے کم ہو تو خود بند۔<span class="abex">🗣️ “Hi Mayra”</span></div>
+<div class="pg-c ab abn"><b>👂 مائرہ ویک اپ</b>سائیڈ مینو → “👂 Mayra Wake Up” آن کریں: ایپ بند ہو یا Exit کر دی ہو، بس کہیں “Mayra Wake Up” — مائرہ کھل کر فوراً جواب دیتی ہے (“جی بابو؟”)۔ سننا فون کے اندر ہی ہوتا ہے، بات کے دوران رک جاتا ہے، اور بیٹری 15% سے کم ہو تو خود بند۔<span class="abex">🗣️ “Mayra Wake Up”</span></div>
 <div class="pg-c ab abn"><b>🔊 دونوں سپیکر</b>Voice and Volume میں “Both speakers” آن کریں: مائرہ کی آواز اوپر اور نیچے دونوں سپیکروں سے آتی ہے (جن فونز میں دو سپیکر ہیں)۔ اگر کبھی وہ اپنی ہی آواز سن کر رکنے لگے تو اسے بند کر دیں۔<span class="abex">🗣️ Voice and Volume → 🔊 Both speakers</span></div>
 <div class="pg-c ab abn"><b>🔋 بیٹری اور وقت</b>“بیٹری کتنی ہے؟” پر اصل فیصد۔ بیٹری 20%، 10% اور 5% پر ایک ایک بار پیار سے چارج کی یاد دہانی۔ وقت عام بول چال میں: “دوپہر کے 2 بج کر 30 منٹ”۔</div>
 <div class="pg-c ab abn"><b>🔐 آسان سیٹ اپ اور ہاتھ لگائے بغیر</b>پہلی بار کھولنے پر ایک چھوٹی شیٹ سب اجازتیں ترتیب سے مانگتی ہے اور بتاتی ہے کہ کیا رہ گیا۔ “ایپ کھلتے ہی بات شروع” آن کریں اور کہیں “Hey Google, open Mayra AI”۔</div>

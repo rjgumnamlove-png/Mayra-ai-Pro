@@ -40,7 +40,7 @@ public class MayraWakeService extends Service {
     static final int NOTE_LISTEN = 4711;
     static final int NOTE_ALERT = 4712;
     static final String EXTRA_WAKE = "mayra_wake";
-    static final String GRAMMAR = "[\"hello mayra\",\"hi mayra\",\"hey mayra\",\"listen mayra\",\"hello mera\",\"hi mera\",\"hey mera\",\"listen mera\",\"baat suno mera\",\"[unk]\"]";
+    static final String GRAMMAR = "[\"mayra wake up\",\"hey mayra wake up\",\"hello mayra wake up\",\"mera wake up\",\"hey mera wake up\",\"hello mera wake up\",\"[unk]\"]";   // (2026-12-06) "Mayra Wake Up": words that do not come up in normal Urdu talk
 
     private long lastWake = 0;
 
@@ -61,7 +61,7 @@ public class MayraWakeService extends Service {
         Notification n = new NotificationCompat.Builder(this, CH_LISTEN)
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentTitle("مائرہ · Mayra")
-                .setContentText("ہیلو میرا کہیں · Say \"Hello Mayra\"")
+                .setContentText("کہیں \"مائرہ ویک اپ\" · Say \"Mayra Wake Up\"")
                 .setOngoing(true)
                 .build();
         try {
@@ -72,6 +72,11 @@ public class MayraWakeService extends Service {
             note("could not start in the background: " + t.getClass().getSimpleName());
             stopSelf();
         }
+    }
+
+    /* why the last wake was ignored (for the log only; not an error) */
+    private void skip(String why) {
+        try (OutputStream out = new FileOutputStream(new File(getFilesDir(), "mayra_wake_skip"))) { out.write(why.getBytes("UTF-8")); } catch (Exception e) { }
     }
 
     private void note(String why) {
@@ -117,6 +122,7 @@ public class MayraWakeService extends Service {
             Class<?> recCls = Class.forName("org.vosk.Recognizer");
             recognizer = recCls.getConstructor(Class.forName("org.vosk.Model"), float.class, String.class)
                     .newInstance(model, 16000f, GRAMMAR);
+            try { recCls.getMethod("setWords", boolean.class).invoke(recognizer, true); } catch (Throwable ignored) { }   // per-word confidence
             int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
             record = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 3200));
@@ -131,8 +137,18 @@ public class MayraWakeService extends Service {
                 if (rms(buf, n) < 250) continue;
                 boolean done = (Boolean) accept.invoke(recognizer, buf, n);
                 if (done) {
-                    String text = textOf((String) result.invoke(recognizer));
-                    if (containsWake(text)) onWakeWord();
+                    String json = (String) result.invoke(recognizer);
+                    String text = textOf(json);
+                    if (containsWake(text)) {
+                        // (2026-12-06) strict wake: "میرا / میری" in a video or in his normal talk woke her up.
+                        // Now she wakes only when (1) the phrase is said ON ITS OWN (nothing else in that piece of speech),
+                        // (2) the recognizer is sure of every word, and (3) no video / music is playing on the phone.
+                        if (!isWholePhrase(text)) skip("wake ignored: part of a longer sentence: " + text);
+                        else if (minConf(json) < 0.82) skip("wake ignored: not sure enough (" + minConf(json) + ")");
+                        else if (mediaPlaying()) skip("wake ignored: a video or music is playing on the phone");
+                        else if (micBusy()) skip("wake ignored: another app is using the mic (voice note / voice typing / call)");
+                        else onWakeWord();
+                    }
                 }
             }
         } catch (Throwable t) {
@@ -162,10 +178,53 @@ public class MayraWakeService extends Service {
         return (a >= 0 && b > a) ? json.substring(a + 1, b).toLowerCase() : "";
     }
 
+    static final String[] PHRASES = {"mayra wake up","hey mayra wake up","hello mayra wake up","mera wake up","hey mera wake up","hello mera wake up"};
+    /* the whole piece of speech is just the wake phrase (no [unk] / other words before or after it) */
+    static boolean isWholePhrase(String t) {
+        String x = t.replace("[unk]", " # ").replaceAll("\\s+", " ").trim();
+        for (String p : PHRASES) if (x.equals(p)) return true;
+        return false;
+    }
+    /* the lowest word confidence in a Vosk result ({"result":[{"conf":0.97,...},...],"text":"..."}); 1 when not given */
+    static double minConf(String json) {
+        if (json == null) return 1;
+        double m = 1; boolean any = false; int i = 0;
+        while ((i = json.indexOf("\"conf\"", i)) >= 0) {
+            int c = json.indexOf(':', i); if (c < 0) break;
+            int e = c + 1; while (e < json.length() && " -+.0123456789eE".indexOf(json.charAt(e)) >= 0) e++;
+            try { double v = Double.parseDouble(json.substring(c + 1, e).trim()); m = Math.min(m, v); any = true; } catch (Exception ignored) { }
+            i = e;
+        }
+        return any ? m : 1;
+    }
+    private boolean mediaPlaying() {
+        try { android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE); return am != null && am.isMusicActive(); }
+        catch (Throwable t) { return false; }
+    }
+
+    /* another app records (WhatsApp voice note, keyboard voice typing, recorder) or a call is on: never wake then */
+    private boolean micBusy() {
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return false;
+            if (am.getMode() != android.media.AudioManager.MODE_NORMAL) return true;
+            if (Build.VERSION.SDK_INT >= 24) {
+                int mine = record != null ? record.getAudioSessionId() : -1;
+                java.util.List<android.media.AudioRecordingConfiguration> l = am.getActiveRecordingConfigurations();
+                if (l != null) for (android.media.AudioRecordingConfiguration c : l) {
+                    if (c.getClientAudioSessionId() == mine) {   // our own mic was muted because another app took it
+                        if (Build.VERSION.SDK_INT >= 29 && c.isClientSilenced()) return true;
+                        continue;
+                    }
+                    if (c.getClientAudioSource() != 1999) return true;   // another app records (1999 = the phone's own hotword listener)
+                }
+            }
+        } catch (Throwable t) { }
+        return false;
+    }
+
     static boolean containsWake(String t) {
-        return t.contains("hello mayra") || t.contains("hi mayra") || t.contains("hey mayra") || t.contains("listen mayra")
-            || t.contains("hello mera") || t.contains("hi mera") || t.contains("hey mera") || t.contains("listen mera")
-            || t.contains("baat suno mera");
+        return t.contains("wake up") && (t.contains("mayra") || t.contains("mera"));
     }
 
     private void onWakeWord() {
