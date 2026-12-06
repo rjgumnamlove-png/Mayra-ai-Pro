@@ -169,6 +169,13 @@ public class MayraNotifyPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void allRecent(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("items", MayraNotifyService.allRecent());
+        call.resolve(o);
+    }
+
+    @PluginMethod
     public void stopVoice(PluginCall call) {
         if (MayraNotifyService.inst != null) MayraNotifyService.inst.stopVoice();
         call.resolve();

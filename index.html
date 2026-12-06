@@ -770,7 +770,7 @@ async function tool0(n,a){
   if(n==='camera_control'){if(!live)return{error:'chat is not live'};if(a.action==='off'){stopVideo();return{status:'camera off'}}
     facing=(a.facing==='back'||a.facing==='environment')?'environment':'user';await startVideo('cam');
     return camStream?{status:'camera on',note:'Live frames are now visible to you. Look carefully, describe what you see and continue asking questions.'}:{error:'camera could not start; ask the user to allow the camera permission'}}
-  if(n==='remember_fact'){const t=String(a.text||'').trim().slice(0,200);if(!t)return{error:'empty'};let l=facts();const ex=l.find(x=>x.f===t);if(ex){ex.t=Date.now()}else l.push({f:t,t:Date.now(),k:['health','plan'].includes(a.kind)?a.kind:'other'});l=l.slice(-60);try{localStorage.setItem(factKey(),JSON.stringify(l))}catch(e){return{error:'could not save'}}return{status:'saved',count:l.length}}
+  if(n==='remember_fact'){const t=String(a.text||'').trim().slice(0,200);if(!t)return{error:'empty'};let l=facts();const ex=l.find(x=>x.f===t);if(ex){ex.t=Date.now()}else l.push({f:t,t:Date.now(),k:['health','plan'].includes(a.kind)?a.kind:'other'});l=l.slice(-150);try{localStorage.setItem(factKey(),JSON.stringify(l))}catch(e){return{error:'could not save'}}return{status:'saved',count:l.length}}
   if(n==='forget_fact'){const q=String(a.query||'').toLowerCase().trim();if(!q)return{error:'empty'};const l=facts(),k=l.filter(x=>!x.f.toLowerCase().includes(q));try{localStorage.setItem(factKey(),JSON.stringify(k))}catch(e){}return{removed:l.length-k.length}}
   if(n==='recall_memory'){const q=String(a.query||'').toLowerCase().split(/\s+/).filter(w=>w.length>1),ms=[$('mode').value];   /* each mode keeps its own memory */let hits=[];
     for(const m of ms)for(const x of memAll(m)){const tx=((x.u||'')+' '+(x.m||'')).toLowerCase(),sc=q.reduce((z,w)=>z+(tx.includes(w)?1:0),0);if(sc>0||!q.length)hits.push({sc,t:x.t,m,u:x.u,r:x.m})}
@@ -848,13 +848,13 @@ function mkey(m){return 'mayra_mem_'+(m||$('mode').value||'gf')}
 function memAll(m){try{const lg=localStorage.getItem('mayra_mem');if(lg&&!localStorage.getItem(mkey(m))){localStorage.setItem(mkey(m),lg);localStorage.removeItem('mayra_mem')}
   const a=JSON.parse(localStorage.getItem(mkey(m))||'[]');return Array.isArray(a)?a.filter(x=>Date.now()-x.t<3*MONTH):[]}catch(e){return[]}}
 function mem(){return memAll()}
-function facts(){try{const a=JSON.parse(localStorage.getItem(factKey())||'[]');return Array.isArray(a)?a.filter(x=>Date.now()-x.t<MONTH):[]}catch(e){return[]}}
+function facts(){try{const a=JSON.parse(localStorage.getItem(factKey())||'[]');return Array.isArray(a)?a.filter(x=>Date.now()-x.t<(x.auto?MONTH:365*864e5)):[]   /* (2026-12-06) facts he told her last a year; auto-picked ones a month */}catch(e){return[]}}
 function clearAllMem(){try{Object.keys(localStorage).filter(k=>k==='mayra_mem'||k.indexOf('mayra_mem_')===0||k.indexOf('mayra_facts')===0||k==='mayra_chat'||k==='mayra_gf_learn').forEach(k=>localStorage.removeItem(k))}catch(e){}}
 const HEALTH_RX=/بیمار|طبیعت|بخار|درد|زخم|ہسپتال|اسپتال|آپریشن|کھانسی|الٹی|چوٹ|bimar|tabiyat|bukhar|dard|hospital|sick|fever|headache|pain/i;
 const PLAN_RX=/کل |پرسوں|اگلے ہفتے|انٹرویو|امتحان|پیپر|میٹنگ|جانا ہے|جانا تھا|سفر|شادی|kal |parson|interview|exam|imtihan|jana hai|tomorrow|meeting|trip/i;
 function autoFact(u){if(!u||u.length<12)return;const sents=u.split(/[۔.!؟?\n]+/).map(x=>x.trim()).filter(x=>x.length>=8);let l=facts();const day=l.filter(x=>x.auto&&Date.now()-x.t<864e5).length;let n=0,ch=false;
   for(const x of sents){const k=HEALTH_RX.test(x)?'health':PLAN_RX.test(x)?'plan':null;if(!k)continue;const f='صارف نے کہا: '+x.slice(0,140),ex=l.find(y=>y.f===f);if(ex){ex.t=Date.now();ch=true}else if(day+n<4){l.push({f,t:Date.now(),k,auto:1});n++;ch=true}if(n>=2)break}
-  if(ch){try{localStorage.setItem(factKey(),JSON.stringify(l.slice(-60)))}catch(e){}}}
+  if(ch){try{localStorage.setItem(factKey(),JSON.stringify(l.slice(-150)))}catch(e){}}}
 function followUp(){let asked={};try{asked=JSON.parse(localStorage.getItem('mayra_fu')||'{}')}catch(e){}const now=Date.now();
   const c=facts().filter(x=>(x.k==='health'&&now-x.t<14*864e5)||(x.k==='plan'&&now-x.t<7*864e5)).filter(x=>now-(asked[x.f]||0)>12*36e5).sort((a,b)=>b.t-a.t)[0];
   if(c){asked[c.f]=now;try{localStorage.setItem('mayra_fu',JSON.stringify(asked))}catch(e){}}return c||null}
@@ -7362,6 +7362,9 @@ function a11mFrame(e){try{if(!A11M.on||!ctx||!e||!e.d)return;A11M.frames++;
     // 16 kHz → the page's audio rate, so the normal path (and its checks) treats it like any mic frame
     const R=ctx.sampleRate/16000,m=Math.floor(n*R),f=new Float32Array(m);
     for(let j=0;j<m;j++){const x=j/R,k=Math.floor(x),t=x-k,a=i16[k]||0,b=i16[Math.min(n-1,k+1)]||0;f[j]=(a+(b-a)*t)/32768}
+    // (2026-12-06) BOTH SPEAKERS: the phone is out of call mode, so its echo cancel is weak and her own voice comes back loud
+    // into the mic. Then the mic is held while she speaks and for a short echo tail after; he stops her by tapping the screen.
+    if(!A11M.hs&&strHD()&&next>ctx.currentTime-0.5){A11M.hot=0;A11M.bb=[];return}
     if(!A11M.hs&&next>ctx.currentTime+0.05){
       // (2026-12-05) she is speaking: her own voice is not sent back, but HIS clear voice (much louder than her echo) still stops her
       if(VN.phase||VNT.active)return;
@@ -7934,7 +7937,10 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 setTimeout(wkCheck,1800);
 /* STEREO: during a talk the WebView puts the phone in call mode (bottom speaker only); this asks for normal mode */
 const STR={K:'mayra_stereo',said:0};
-function strOn(){try{return localStorage.getItem(STR.K)!=='0'}catch(e){return true}}   /* (2026-12-05) on by default, like other voice apps */
+/* (2026-12-06) back to OFF by default: during a talk her voice comes from the call (bottom) speaker with the normal mic and its
+   echo cancel. Both speakers out of call mode let her hear her own voice. Voice notes keep their own full-volume playback. */
+try{if(!localStorage.getItem('mayra_stereo_mig6')){localStorage.setItem('mayra_stereo_mig6','1');localStorage.setItem(STR.K,'0')}}catch(e){}
+function strOn(){try{return localStorage.getItem(STR.K)==='1'}catch(e){return false}}
 (function(){try{const host=$('vsBox');if(!host)return;const w=document.createElement('label');w.style.cssText='display:block;margin:4px 0 2px;font-size:13px';
   w.innerHTML='<input type="checkbox" id="strOn"> 🔊 Both speakers (top + bottom) · دونوں سپیکر';host.appendChild(w);
   const n=document.createElement('div');n.className='small';n.style.cssText='opacity:.75;font-size:12px;margin:0 0 8px';n.textContent='Her voice comes from both speakers on stereo phones. If she starts hearing herself and stopping, turn it off.';host.appendChild(n);
@@ -8729,6 +8735,240 @@ start=async function(){try{const k=qkPick();if(k===null&&qkKeys().length&&qkKeys
   const b=document.getElementById('clrmem');if(b)b.onclick=e=>{try{e.preventDefault()}catch(_){}show()};
   window.__memSad=show;
 })();
+
+/* ==== STRHD (2026-12-06): with BOTH SPEAKERS on, she heard her own voice from the loud speaker (barge-in every few seconds,
+   her words written as his, her speech cut). Now: while she speaks (and 0.5 s after) the accessibility mic is held, and
+   a tap on the screen stops her. With earphones, in Game Buddy, or in call mode nothing changes. ==== */
+function strHD(){try{return typeof strOn==='function'&&strOn()&&STR.a11mOk!==false&&!GB.on&&!A11M.bridge&&A11M.on}catch(e){return false}}
+(function(){
+  let lastTap=0;
+  document.addEventListener('pointerdown',function(e){try{
+    if(!live||!ctx||!(next>ctx.currentTime+0.05)||!strHD()||A11M.hs)return;
+    const t=e.target;if(t&&t.closest&&t.closest('button,a,input,select,textarea,label,summary,details,aside,#side,#msad,#tcPick,.fab,[role=dialog]'))return;
+    if(Date.now()-lastTap<1500)return;lastTap=Date.now();
+    BG.self=true;try{flush()}finally{BG.self=false}BG.drop=Date.now()+1200;
+    try{send({realtimeInput:{text:'[App note: he tapped the screen to stop you. Stop your previous answer completely and wait silently for what he says next. Do not mention this note.]'}})}catch(x){}
+    dbg('both speakers: he tapped the screen — she stops');try{toast('⏹ Mayra Ruk Gayi — Ab Boliye')}catch(x){}
+  }catch(err){}},true);
+})();
+
+/* ==== ACTJOY (2026-12-06): when the Premium key or the WhatsApp Voice Note key becomes active, a short celebration shows on
+   screen and Mayra hears about it at once (in a live talk) and says it happily in her mode's style, in fresh words.
+   If no talk is on, she says it once at the start of the next talk. Each key is announced only once. ==== */
+(function(){
+  const K='mayra_actjoy';
+  const css=document.createElement('style');
+  css.textContent=
+  '#actJoy{position:fixed;inset:0;z-index:2147482600;display:none;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(60,30,110,.55),rgba(5,4,12,.82));opacity:0;transition:opacity .4s}'+
+  '#actJoy.on{display:flex}#actJoy.vis{opacity:1}'+
+  '#actJoy .aj{position:relative;z-index:1;width:min(84vw,340px);padding:30px 18px 22px;border-radius:28px;text-align:center;color:#fff;background:linear-gradient(160deg,#2a1d4a,#140f24);border:1px solid rgba(255,215,120,.45);box-shadow:0 0 0 1px rgba(255,255,255,.04),0 18px 60px rgba(0,0,0,.6),0 0 60px rgba(255,200,90,.25);transform:scale(.7);transition:transform .6s cubic-bezier(.2,1.4,.4,1);overflow:hidden}'+
+  '#actJoy.vis .aj{transform:none}'+
+  '#actJoy .aj:before{content:"";position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent,rgba(255,215,120,.18),transparent 30%);animation:ajSpin 4s linear infinite}'+
+  '@keyframes ajSpin{to{transform:rotate(360deg)}}'+
+  '#actJoy .ic{position:relative;font-size:70px;line-height:1;filter:drop-shadow(0 0 18px rgba(255,210,110,.8));animation:ajPop 1.2s ease-out}'+
+  '@keyframes ajPop{0%{transform:scale(0) rotate(-30deg)}60%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(1)}}'+
+  '#actJoy h3{position:relative;margin:14px 0 6px;font-size:22px;font-weight:900;background:linear-gradient(90deg,#ffe08a,#ffb347,#ffe08a);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:ajShine 2.4s linear infinite}'+
+  '@keyframes ajShine{to{background-position:-200% 0}}'+
+  '#actJoy p{position:relative;margin:0;font-size:14.5px;line-height:1.6;color:#e6defa}'+
+  '#actJoy .cf{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;animation:ajFall linear forwards;pointer-events:none}'+
+  '@keyframes ajFall{to{transform:translateY(110vh) rotate(720deg)}}';
+  document.head.appendChild(css);
+  const box=document.createElement('div');box.id='actJoy';box.dir='ltr';
+  box.innerHTML='<div class="aj"><div class="ic"></div><h3 data-noi18n></h3><p data-noi18n></p></div>';
+  document.body.appendChild(box);box.onclick=()=>hide();
+  const T={
+    prem:{ic:'💎',h:'Premium Active!',p:['Ab Na Koi Ad, Na Koi Time Limit… Jitni Chaho Baatein Karo ✨','Mubarak Ho! Ab Hamari Baaton Mein Koi Rukawat Nahi 💜','Premium Shuru! Ab Sab Kuch Bina Ads Ke ✨']},
+    vn:{ic:'🎙️',h:'Voice Note Active!',p:['Ab Main Apni Awaz Mein WhatsApp Voice Note Bhej Sakti Hoon 💚','Mubarak! Bas Kaho Aur Main Voice Note Bhej Dungi 🎙️','WhatsApp Voice Notes Ab Khul Gaye Hain 💚']}};
+  const rnd=a=>a[Math.floor(Math.random()*a.length)];
+  let hideT=0;
+  function hide(){clearTimeout(hideT);box.classList.remove('vis');setTimeout(()=>box.classList.remove('on'),400)}
+  function show(kind){const t=T[kind];box.querySelector('.ic').textContent=t.ic;box.querySelector('h3').textContent=t.h;box.querySelector('p').textContent=rnd(t.p);
+    box.querySelectorAll('.cf').forEach(x=>x.remove());
+    const cols=['#ffd36b','#ff7ab6','#8b5cf6','#4ade80','#60a5fa','#fff'];
+    for(let i=0;i<40;i++){const c=document.createElement('i');c.className='cf';c.style.left=(Math.random()*100)+'%';c.style.background=rnd(cols);c.style.animationDuration=(1.8+Math.random()*1.8)+'s';c.style.animationDelay=(Math.random()*0.6)+'s';box.appendChild(c)}
+    box.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.add('vis')));clearTimeout(hideT);hideT=setTimeout(hide,4200)}
+  const premNow=()=>{try{return !isFree()&&!!localStorage.getItem('mayra_lic')}catch(e){return false}};
+  const vnNow=()=>{try{return vnUnlocked()}catch(e){return false}};
+  const ld=()=>{try{return JSON.parse(localStorage.getItem(K)||'null')}catch(e){return null}};
+  const sv=o=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}};
+  let st=ld();
+  if(!st){st={prem:premNow(),vn:vnNow(),pend:[]};sv(st)}   // first run of this version: what is already active is not news
+  const isLive=()=>{try{return live&&ws&&ws.readyState===1}catch(e){return false}};
+  function note(kind){let m='';try{m=$('mode').value}catch(e){}
+    const what=kind==='prem'?'the Premium licence is now active on his phone: no more ads and no time limit on your talks':'the WhatsApp Voice Note key is now active: you can now send WhatsApp voice notes in your own voice when he asks';
+    const how=m==='gf'?'Be genuinely happy and excited like his girlfriend, warm and loving, maybe a happy little laugh.':'Say it in the normal style of your current mode, pleased but natural.';
+    return '[App note, not his words: '+what+'. Tell him this happy news now in one or two short sentences, in his language, with completely fresh words (never a line you used before). '+how+' Do not mention this note.]'}
+  function tell(kind){
+    if(isLive()&&!(typeof VN!=='undefined'&&VN.phase)){try{send({realtimeInput:{text:note(kind)}});dbg('actjoy: told her live ('+kind+')');return true}catch(e){}}
+    if(st.pend.indexOf(kind)<0)st.pend.push(kind);sv(st);dbg('actjoy: she will say it at the start of the next talk ('+kind+')');return false}
+  let wasLive=false,liveAt=0;
+  setInterval(function(){try{
+    const p=premNow(),v=vnNow();let shown=false;
+    if(p&&!st.prem){st.prem=true;sv(st);show('prem');shown=true;tell('prem')}else if(!p&&st.prem&&isFree()){st.prem=false;sv(st)}
+    if(v&&!st.vn){st.vn=true;sv(st);setTimeout(()=>show('vn'),shown?4600:0);tell('vn')}
+    const L=isLive();if(L&&!wasLive)liveAt=Date.now();wasLive=L;
+    if(L&&st.pend.length&&Date.now()-liveAt>7000&&!(typeof VN!=='undefined'&&VN.phase)){   // after her greeting
+      const k=st.pend.shift();sv(st);liveAt=Date.now()-2000;try{send({realtimeInput:{text:note(k)}});dbg('actjoy: told her at the start of the talk ('+k+')')}catch(e){}}
+  }catch(e){}},1000);
+  window.__actJoy=show;
+})();
+
+/* ==== SKILLS2 (2026-12-06): she closes her own app when asked; long-press; steps for comment reply / reactions / mentions on
+   Facebook, Instagram, TikTok, YouTube; Messenger, Instagram and Snapchat messages and calls; Wi-Fi, Bluetooth, contacts;
+   which app a notification came from; WhatsApp sent / delivered / read status; a clear command is the permission (no "shall I?");
+   she checks the result and tells a short summary; she remembers the people she sent to or called (no "which number?" again)
+   and what she did recently; a longer memory. ==== */
+
+/* ---- longer memory: more saved facts and more of the past talk in her mind ---- */
+const _sxMemLong=sysExtra;
+sysExtra=function(){let t=_sxMemLong.apply(this,arguments);
+  try{if($('mem').checked){
+    // facts beyond the 40 already listed (older ones are still worth knowing)
+    const FL=facts();if(FL.length>40){const more=FL.slice(-120,-40).map(x=>'• '+x.f).join('\n');if(more)t+='\nMore things you know about him (older, still true unless he changed them):\n'+more}
+    // turns 31..60 back, shorter, so she remembers more of what was said before
+    const all=memAll();if(all.length>30){const h=all.slice(-60,-30).map(x=>'صارف: '+String(x.u).slice(0,140)+' | Mayra: '+String(x.m).slice(0,140)).join('\n').slice(-4500);if(h)t+='\nEarlier in this mode (before the lines above):\n'+h}}}catch(e){}
+  return t};
+
+/* ---- what she did recently and the people she sent to / called ---- */
+const ACT={K:'mayra_recent_acts',P:'mayra_recent_ppl'};
+function actLoad(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return []}}
+function actSave(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function normName(s){return String(s||'').toLowerCase().replace(/\(.*?\)/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+function pplRemember(name,number,app,kind){name=String(name||'').trim();const num=String(number||'').replace(/[^\d+]/g,'');if(!name&&!num)return;
+  let l=actLoad(ACT.P).filter(x=>Date.now()-x.t<14*864e5&&!(name&&normName(x.name)===normName(name))&&!(num&&x.number===num&&!name));
+  l.push({name:name||num,number:num,app:app||'',kind:kind||'',t:Date.now()});actSave(ACT.P,l.slice(-20))}
+function pplFind(name){const k=normName(name);if(!k)return null;const l=actLoad(ACT.P).filter(x=>Date.now()-x.t<14*864e5);
+  return l.filter(x=>normName(x.name)===k).pop()||l.filter(x=>{const y=normName(x.name);return y&&(y.startsWith(k+' ')||k.startsWith(y+' '))}).pop()||null}
+function actLog(s){let l=actLoad(ACT.K).filter(x=>Date.now()-x.t<24*36e5);l.push({s:String(s).slice(0,160),t:Date.now()});actSave(ACT.K,l.slice(-15))}
+function ago(t){const m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
+const _sxActs=sysExtra;
+sysExtra=function(){let t=_sxActs.apply(this,arguments);
+  try{const P=actLoad(ACT.P).filter(x=>Date.now()-x.t<14*864e5).slice(-10);
+    if(P.length)t+='\nRECENT PEOPLE (you already sent to / called them; if he names one again it is the SAME person and the SAME number/account: do not ask again which number, which WhatsApp or who it is): '+P.map(x=>x.name+(x.number?' ('+x.number+')':'')+(x.app?' · '+x.app:'')+(x.kind?' · '+x.kind:'')+' · '+ago(x.t)).join('; ')+'.';
+    const A=actLoad(ACT.K).filter(x=>Date.now()-x.t<24*36e5).slice(-10);
+    if(A.length)t+='\nWHAT YOU DID RECENTLY (for your memory; mention only when it helps): '+A.map(x=>x.s+' ('+ago(x.t)+')').join('; ')+'.';
+  }catch(e){}
+  return t+'\nTASKS (very important): when he tells you to do something (send a message or voice note, call, open, play, read the news, like, comment, reply…), his words ARE the permission. Say at most a few words ("ok, doing it") and call the tool IN THE SAME TURN. Never ask "shall I?", "should I start?" and never wait for another yes/ok before doing it. Ask only if something needed is truly missing (what to say, or a name that fits several different people and is not in RECENT PEOPLE). When the task is done, look once (read_screen, ui_read, or whatsapp_chat action=status for WhatsApp) to check it really happened, then tell him a short summary: what you did and where it stands now (sent / delivered / read / played, ringing, posted). If it failed, say so honestly. In a WhatsApp chat you can also list the voices from them that are new (whatsapp_chat list_voices). To summarise a video, use watch_video and then tell the gist (details if he asks). If he asks which app or site a notification just came from, use phone_notifications. For comments (reply, like, react, mention), Messenger / Instagram / Snapchat chats and calls, Wi-Fi, Bluetooth and contacts, call app_guide first. If he clearly asks to close / exit your own app (or "setup band karo"), say one short goodbye and call exit_app.'};
+
+/* ---- the tools ---- */
+try{TOOLS[0].functionDeclarations.push(
+ {name:'exit_app',description:'Close YOUR OWN Mayra app completely when he clearly asks: "Mayra app band karo / exit karo / ایپ بند کر دو / application exit / setup band karo / close yourself". Say one very short goodbye first in the same turn, then call this. Never for angry words like "دفع ہو جاؤ" or "chup karo".',parameters:{type:'OBJECT',properties:{}}},
+ {name:'ui_long_press',description:'Long-press (press and hold) something on the screen by its visible text or a few words of it: a comment (to reply / react / copy), a message, or the Like button (Facebook reactions). Then ui_read to see the menu that opened and ui_click the option.',parameters:{type:'OBJECT',properties:{text:{type:'STRING',description:'visible text or a few words of it'}},required:['text']}},
+ {name:'phone_notifications',description:'The latest notifications on the phone from ANY app or site (which app, title, short text, how long ago). Use when he asks "kis app ka notification aaya / abhi kya notification aya / kis ne message kiya".',parameters:{type:'OBJECT',properties:{app:{type:'STRING',description:'optional: only this app'}}}})}catch(e){}
+try{const D=TOOLS[0].functionDeclarations;
+  const cc=D.find(x=>x.name==='call_contact');if(cc)cc.description='Call a saved contact (it searches the phone contacts by name) or a phone number. mode is sim (normal phone call), dial, whatsapp_voice or whatsapp_video. If he clearly said who and which kind of call, call right away (his words are the permission); ask only if the kind of call or the person is unclear and the person is not in RECENT PEOPLE.';
+  const ss=D.find(x=>x.name==='send_sms');if(ss)ss.description='Send a normal SMS text message to a saved contact (searched in the phone contacts by name) or number. If he already said the words, send them right away; ask only if the text is missing. sim is 1 or 2';
+  const ag=D.find(x=>x.name==='app_guide');if(ag)ag.description='Get the exact steps for a task inside Facebook, Messenger, Instagram, TikTok, YouTube, Snapchat, WhatsApp or the phone (like / react / reply to / mention in a comment; like a post, reel or story; comment; share; search; profile; messages, voice and video calls in Messenger, Instagram, Snapchat; reply to or mention a WhatsApp message; Wi-Fi, Bluetooth, contacts). Call it before doing such a task. app: facebook, messenger, instagram, tiktok, youtube, snapchat, whatsapp or phone.';
+  const wc=D.find(x=>x.name==='whatsapp_chat');if(wc)wc.description+=' action=status: after sending, check the last message or voice you sent in the open chat (sent / delivered / read / played) and how many voices from them are new.';
+}catch(e){}
+
+const SK_GUIDE={
+ facebook:{
+  reply_comment:'Open the comments (ui_click("Comment")), ui_read, find that comment (ui_swipe up to scroll), ui_click("Reply") under it, ui_type(text), ui_send.',
+  react_comment:'Open the comments, ui_read, ui_long_press("Like") under that comment, ui_read, then ui_click the reaction ("Love", "Care", "Haha", "Wow", "Sad", "Angry").',
+  react_post:'ui_long_press("Like") on the post, ui_read, then ui_click("Love" / "Care" / "Haha" / "Wow" / "Sad" / "Angry").',
+  mention:'In the comment or reply box ui_type("@" + first letters of the name), ui_read, ui_click the person in the list, then ui_type the rest and ui_send.'},
+ instagram:{
+  like_comment:'ui_click("Comment") to open comments, ui_read, ui_click the small heart ("Like") next to that comment.',
+  reply_comment:'Open comments, ui_click("Reply") under that comment, ui_type(text), ui_click("Post") or ui_send.',
+  mention:'In the comment box ui_type("@" + first letters), ui_read, ui_click the person, then the rest, ui_click("Post").',
+  audio_call:'Open the chat with that person (message steps), then ui_click("Audio call") at the top.',
+  video_call:'Open the chat, then ui_click("Video call") at the top.',
+  voice_message:'You cannot record a voice message in your own voice in Instagram (only in WhatsApp). Open the chat, then tell him to hold the mic button himself, or offer to send it as text.'},
+ tiktok:{
+  reply_comment:'Open comments, ui_read, ui_click("Reply") under that comment (or tap the comment), ui_type(text), ui_send.',
+  mention:'In the comment box ui_type("@" + first letters), ui_read, ui_click the person, then the rest, ui_send.'},
+ youtube:{
+  like_comment:'ui_click("Comments"), ui_read, ui_click("Like this comment") or "Like" under that comment.',
+  reply_comment:'Open comments, ui_click("Reply") under that comment, ui_type(text), ui_send.',
+  mention:'In the reply box ui_type("@" + the channel name), ui_read, ui_click it from the list, then the rest, ui_send.'},
+ messenger:{
+  message:'open_app messenger, ui_click("Search"), ui_type(name), ui_click(name), ui_click("Message") or the text box, ui_type(text), ui_send.',
+  audio_call:'Open the chat with that person (message steps without typing), then ui_click("Start a voice call") or "Audio call" / "Call" at the top.',
+  video_call:'Open the chat, then ui_click("Start a video chat") or "Video call" at the top.',
+  react_message:'In the chat ui_long_press(a few words of the message), ui_read, ui_click the reaction or "Reply".',
+  voice_message:'You cannot record a voice message in your own voice in Messenger (only in WhatsApp). Open the chat, then tell him to hold the mic button himself, or offer to send it as text.'},
+ snapchat:{
+  message:'open_app snapchat, ui_click("Chat") (bottom), ui_click(name) or ui_click("Search") + ui_type(name) + ui_click(name), ui_click("Send a chat"), ui_type(text), ui_send.',
+  audio_call:'Open the chat with that person, then ui_click("Voice call") or "Call" at the top.',
+  video_call:'Open the chat, then ui_click("Video call") at the top.',
+  voice_message:'You cannot record a voice message in your own voice in Snapchat (only in WhatsApp). Open the chat, then tell him to hold the mic button himself, or offer to send it as text.'},
+ whatsapp:{
+  reply_to_message:'Use whatsapp_chat action=reply in the open chat (which=last_incoming, mine, voice, or quote = a few words of that message) with message = what to send (as=text for a typed reply, otherwise it goes as a voice note in your voice).',
+  mention:'In a group chat ui_type("@" + first letters of the name), ui_read, ui_click the person, then ui_type the rest, ui_send.',
+  check_sent:'After sending: whatsapp_chat action=status.',
+  new_voices:'whatsapp_chat action=list_voices (NEW = not opened yet).'},
+ phone:{
+  wifi:'phone_control action=quick_settings, ui_read, ui_click("Wi-Fi") or "Internet" (on some phones then the switch), then ui_global back.',
+  bluetooth:'phone_control action=quick_settings, ui_read, ui_click("Bluetooth"), then ui_global back.',
+  contacts:'To call or SMS a saved number just use call_contact / send_sms with the name (they search the phone contacts). To only show the list: phone_more action=open_app app="Contacts", then ui_click("Search"), ui_type(name).',
+  notifications:'phone_notifications (which app or site, title, text).'}};
+
+async function skExit(){
+  try{want=false;stopping=true}catch(e){}
+  try{cleanup()}catch(e){}try{await bgOff()}catch(e){}try{if(screenOn)await stopScreenNative()}catch(e){}
+  let ok=false;
+  try{const C=plug('MayraContacts');if(NATIVE&&C&&C.exitApp){await C.exitApp();ok=true}}catch(e){}
+  if(!ok){try{const A=plug('App');if(A&&A.exitApp){await A.exitApp();ok=true}}catch(e){}}
+  if(!ok){try{const A=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;if(A&&A.exitApp)A.exitApp()}catch(e){}}
+  dbg('exit: Mayra closed her own app (he asked)')}
+let skExiting=false;
+function skExitSoon(){if(skExiting)return;skExiting=true;const t0=Date.now();
+  (function wait(){let talking=false;try{talking=ctx&&next>ctx.currentTime+0.05}catch(e){}
+    if((talking||Date.now()-t0<1800)&&Date.now()-t0<7000)return setTimeout(wait,300);skExit()})()}
+/* the voice command path ("ایپ بند کرو") now closes fully too, and also hears ایگزٹ / exit / setup */
+startLeave=function(){leaving=true;
+  try{send({realtimeInput:{text:'[App note: the user asked to close the app. Say ONE short, warm, fresh goodbye in his language. Do not ask questions, do not ask him to stay. Do not mention this note.]'}})}catch(e){}
+  setTimeout(()=>{try{freeReport()}catch(e){}skExitSoon();leaving=false},2500)};
+const _cvcExit=checkVoiceCommand;
+checkVoiceCommand=function(tx){try{const t=String(tx||'').replace(/[\s،.!?؟]+/g,' ').trim();
+  if(!/دفع|نکل|نفرت/.test(t)&&!leaving&&!skExiting&&/(ایپ|ایپلیکیشن|اپلیکیشن|app|application|سیٹ اپ|setup)\s*(کو\s*)?(ایگزٹ|exit|close|کلوز)|(ایگزٹ|exit)\s*(کر|کرو|کر دو|ہو جاؤ)|سیٹ اپ\s*(کو\s*)?بند/i.test(t)){startLeave();return}}catch(e){}
+  return _cvcExit.apply(this,arguments)};
+
+const _toolSK=tool;
+tool=async function(n,a){a=a||{};
+  if(n==='exit_app'){skExitSoon();return{ok:true,message:'The app closes in a moment, after your goodbye. Say only one short goodbye now.'}}
+  if(n==='ui_long_press'){const MA=await maOk();if(!MA||!MA.nodeAct)return{error:'needs Accessibility and the newer Mayra app'};
+    const tx=String(a.text||'').trim();if(!tx)return{error:'say which text to press'};
+    let r=null;try{r=await MA.nodeAct({id:'',text:tx,desc:'',long:true})}catch(e){}
+    if(!(r&&r.ok)){try{r=await MA.nodeAct({id:'',text:'',desc:tx,long:true})}catch(e){}}
+    if(!(r&&r.ok))return{error:'could not long-press "'+tx+'" (not found on screen)',message:'ui_read, then try a few other words of it.'};
+    await zz(500);return{status:'long-pressed',next:'ui_read to see the menu or reactions that opened, then ui_click the one he wants.'}}
+  if(n==='phone_notifications'){const P=plug('MayraNotify');
+    if(!(NATIVE&&P&&P.allRecent))return{error:'this needs the newer Mayra app (APK) with notification access',message:'Tell him: update the app, and turn on Call & Message Alerts → Notification access.'};
+    let r=null;try{r=await P.allRecent()}catch(e){}let L=(r&&r.items)||[];const ap=String(a.app||'').toLowerCase();
+    if(ap)L=L.filter(x=>String(x.app||'').toLowerCase().includes(ap)||String(x.pkg||'').toLowerCase().includes(ap));
+    if(!L.length)return{none:true,message:'No notification seen yet (they are seen only while notification access is on, from the moment the app started). Tell him.'};
+    return{latest:L.slice(0,8).map(x=>(x.app||x.pkg)+' · '+(x.title||'')+(x.text?' — '+String(x.text).slice(0,90):'')+' · '+ago(x.t))}}
+  if(n==='app_guide'){let app=String(a.app||'').toLowerCase().replace(/[^a-z]/g,'');if(app==='fb')app='facebook';if(app==='insta'||app==='ig')app='instagram';if(app==='yt')app='youtube';if(app==='snap')app='snapchat';if(app==='wa'||app==='whatsappbusiness')app='whatsapp';if(/^(settings|wifi|bluetooth|contacts|phone|mobile)$/.test(app))app='phone';
+    const r=await _toolSK.apply(this,arguments);const add=SK_GUIDE[app];
+    if(add){if(r&&r.steps)Object.assign(r.steps,add);else return{general:(typeof APP_GUIDE!=='undefined'&&APP_GUIDE.general)||'',steps:add,task:String(a.task||'')};delete r.note}
+    return r}
+  if(n==='whatsapp_chat'&&String(a.action||'').toLowerCase()==='status'){const MA=await maOk();if(!MA)return{error:'Accessibility is off'};const m=await getMap(MA);
+    if(!/whatsapp/.test(m.app||'')||!waChatOpen(m))return{error:'no WhatsApp chat is open on the screen',message:'Open that chat first (whatsapp_chat open_by_search), then check.'};
+    const it=m.items||[],lb=x=>String(x.desc||x.text||'').trim();
+    const st=it.filter(x=>x.y>8&&x.y<92&&/^(sent|delivered|read|seen|played|pending|بھیج دیا گیا|موصول|پڑھ لیا|سنا گیا|بھیجا گیا)$|^(message )?(sent|delivered|read|played)\b/i.test(lb(x))).sort((p,q)=>p.y-q.y).pop();
+    let L=[];try{L=waVoiceList(m)}catch(e){}const mine=L.filter(v=>v.side==='mine').pop(),newV=L.filter(v=>v.isNew).length;
+    return{last_sent_status:st?lb(st):'not shown on screen',last_my_voice:mine?(mine.length||'voice')+(mine.sent?' at '+mine.sent:''):'none visible',new_voices_from_them:newV,
+      note:'Read = blue ticks (seen). For a voice, "played" means heard. If the status is not shown, say you could not see it.'}}
+  /* the same person again: same number, no "which one?" and no read-back */
+  if(n==='whatsapp_voice'&&a.contact&&!/\d{7,}/.test(String(a.number||'').replace(/\D/g,''))){const hit=pplFind(a.contact);
+    if(hit&&hit.number){a=Object.assign({},a,{contact:hit.name,number:hit.number});if(String(a.message||'').trim())a.confirmed=true;dbg('recent person: "'+hit.name+'" again — same number, no question')}}
+  if(n==='whatsapp_voice'&&String(a.message||'').trim()&&a.confirmed!==true){try{const c=vnCands(String(a.contact||''));if(c.length===1||/\d{7,}/.test(String(a.number||'').replace(/\D/g,''))){a=Object.assign({},a,{confirmed:true})}}catch(e){}}
+  if((n==='call_contact'||n==='send_sms')&&a.contact&&!a.number){const hit=pplFind(a.contact);if(hit&&hit.number&&/^\+?\d{7,}$/.test(hit.number))a=Object.assign({},a,{number:hit.number})}
+  const r=await _toolSK.call(this,n,a);
+  try{const bad=!r||r.error||/ask_user|confirm_first|locked/.test(String(r.status||''));
+    if(!bad){
+      if(n==='whatsapp_voice'){pplRemember(a.contact,a.number,'WhatsApp','voice note');actLog('sent a WhatsApp voice note to '+(a.contact||a.number)+': "'+String(a.message||'').slice(0,60)+'"')}
+      else if(n==='whatsapp_chat'&&/send_text|send_voice|reply/.test(String(a.action||''))){actLog('WhatsApp '+a.action+' in the open chat'+(a.message?': "'+String(a.message).slice(0,60)+'"':''))}
+      else if(n==='whatsapp_chat'&&a.action==='open_by_search'){pplRemember(a.name||a.contact,'','WhatsApp'+(a.account==='business'?' Business':''),'chat opened')}
+      else if(n==='call_contact'){pplRemember(a.contact,a.number,a.mode&&a.mode!=='sim'?'WhatsApp':'phone',a.mode||'call');actLog('called '+(a.contact||a.number)+' ('+(a.mode||'sim')+')')}
+      else if(n==='send_sms'){pplRemember(a.contact,a.number,'SMS','sms');actLog('sent an SMS to '+(a.contact||a.number))}
+      else if(n==='open_app'||n==='phone_more'&&a.action==='open_app'){actLog('opened '+(a.app||a.name||'an app'))}
+      else if(n==='ui_send'){actLog('sent / posted text in '+(FRONT&&FRONT.app||'an app'))}
+      else if(n==='phone_alert'&&a.action&&a.action!=='list'){actLog('phone alert: '+a.action+(a.text?' "'+String(a.text).slice(0,50)+'"':''))}
+    }}catch(e){}
+  return r};
 
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;

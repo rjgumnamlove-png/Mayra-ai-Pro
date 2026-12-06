@@ -119,7 +119,31 @@ public class MayraNotifyService extends NotificationListenerService {
         } catch (Throwable ignored) {}
     }
 
+    /* (2026-12-06) the last notifications of ANY app (kept only in memory, never sent anywhere), so Mayra can say
+       which app or site a notification just came from when he asks */
+    static final java.util.LinkedList<JSONObject> ALL = new java.util.LinkedList<>();
+    static JSONArray allRecent() { JSONArray a = new JSONArray(); synchronized (ALL) { for (JSONObject o : ALL) a.put(o); } return a; }
+    private void logAny(StatusBarNotification sbn) {
+        try {
+            String pkg = sbn.getPackageName(); if (pkg == null || pkg.equals(getPackageName())) return;
+            Notification n = sbn.getNotification(); if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+            if ((n.flags & Notification.FLAG_ONGOING_EVENT) != 0 && !Notification.CATEGORY_CALL.equals(n.category)) return;
+            Bundle x = n.extras; if (x == null) return;
+            String title = cs(x.getCharSequence(Notification.EXTRA_TITLE)), text = cs(x.getCharSequence(Notification.EXTRA_TEXT));
+            if (title.isEmpty() && text.isEmpty()) return;
+            JSONObject o = new JSONObject();
+            o.put("app", appLabel(pkg)); o.put("pkg", pkg); o.put("title", title.length() > 80 ? title.substring(0, 80) : title);
+            o.put("text", text.length() > 160 ? text.substring(0, 160) : text); o.put("t", System.currentTimeMillis());
+            synchronized (ALL) {
+                Iterator<JSONObject> it = ALL.iterator();   // the same notification updated again: keep only the newest
+                while (it.hasNext()) { JSONObject y = it.next(); if (pkg.equals(y.optString("pkg")) && title.equals(y.optString("title"))) it.remove(); }
+                ALL.addFirst(o); while (ALL.size() > 30) ALL.removeLast();
+            }
+        } catch (Throwable ignored) {}
+    }
+
     private void handle(StatusBarNotification sbn) {
+        logAny(sbn);
         SharedPreferences sp = prefs(this);
         if (!sp.getBoolean("on", false)) return;
         String pkg = sbn.getPackageName();
