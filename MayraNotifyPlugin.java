@@ -75,7 +75,7 @@ public class MayraNotifyPlugin extends Plugin {
         if (call.getData().has("msgs")) ed.putBoolean("msgs", Boolean.TRUE.equals(call.getBoolean("msgs", true)));
         if (call.getData().has("nightQuiet")) ed.putBoolean("nightQuiet", Boolean.TRUE.equals(call.getBoolean("nightQuiet", true)));
         if (call.getData().has("geminiVoice")) ed.putBoolean("geminiVoice", Boolean.TRUE.equals(call.getBoolean("geminiVoice", true)));
-        String[] keys = {"key", "voice", "lang", "uname"};
+        String[] keys = {"key", "key2", "key3", "voice", "lang", "uname"};
         for (String k : keys) if (call.getData().has(k)) ed.putString(k, call.getString(k, ""));
         ed.apply();
         if (Boolean.TRUE.equals(call.getBoolean("on", false)) && Build.VERSION.SDK_INT >= 24) {

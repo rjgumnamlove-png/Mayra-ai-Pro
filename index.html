@@ -437,7 +437,7 @@ function setupMsg(){return {setup:{
       model:'models/'+modelName(),
       generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:(window.__tcVoice&&window.__tcVoice())||$('voice').value}}}},
       systemInstruction:{parts:[{text:SPEAK_ONLY+persona()+sysExtra()}]},
-      inputAudioTranscription:{},outputAudioTranscription:{},tools:(function(T){return $('gs').checked?[{googleSearch:{}}].concat(T):T})(window.__tcFilter?window.__tcFilter(TOOLS):TOOLS),...(noExtras?{}:{realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',prefixPaddingMs:240,silenceDurationMs:800},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}})}}}
+      inputAudioTranscription:{},outputAudioTranscription:{},tools:(function(T){return $('gs').checked?[{googleSearch:{}}].concat(T):T})(window.__tcFilter?window.__tcFilter(TOOLS):TOOLS),...(noExtras?{}:{realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',prefixPaddingMs:200,silenceDurationMs:800},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}})}}}
 function wsCloseHandler(w){return e=>{dbg('websocket closed, code='+e.code+(e.reason?' — '+String(e.reason).slice(0,160):'')+(e.code===1007&&window.__wsLast?' · last sent: '+window.__wsLast.join(' | '):''));
        if(w===ws&&!live&&!stopping){status('⚠ Gemini کنکشن بند ہوا: کوڈ '+e.code+(e.reason?' · '+e.reason:''))}
       if(w!==ws)return;
@@ -5923,7 +5923,7 @@ function ntP(){try{return plug('MayraNotify')}catch(e){return null}}
 function ntCfg(){let c={};try{c=JSON.parse(localStorage.getItem(NT.K)||'{}')}catch(e){}return c}
 function ntLang(){try{const k=spkLang();if(k)return k}catch(e){}try{if(window.__i18nLang)return window.__i18nLang}catch(e){}try{const v=$('lang').value;if(v==='English')return 'en'}catch(e){}return 'ur'}
 async function ntSync(){const P=ntP();if(!P)return null;const c=ntCfg();
-  try{return await P.config({on:!!c.on,msgs:c.msgs!==false,nightQuiet:c.night!==false,geminiVoice:true,key:gemKey(),voice:($('voice')&&$('voice').value)||'Leda',lang:ntLang(),uname:($('uname')&&$('uname').value)||''})}catch(e){return null}}
+  try{return await P.config({on:!!c.on,msgs:c.msgs!==false,nightQuiet:c.night!==false,geminiVoice:true,key:gemKey(),key2:(function(){try{return localStorage.getItem('mayra_key2')||''}catch(e){return ''}})(),key3:(function(){try{return localStorage.getItem('mayra_key3')||''}catch(e){return ''}})(),voice:($('voice')&&$('voice').value)||'Leda',lang:ntLang(),uname:($('uname')&&$('uname').value)||''})}catch(e){return null}}
 async function ntPaint(st){const P=ntP();if(!st&&P){try{st=await P.status()}catch(e){}}const c=ntCfg();
   try{$('ntOn').checked=!!c.on;$('ntMsgs').checked=c.msgs!==false;$('ntNight').checked=c.night!==false;$('ntAsst').checked=!!c.asst&&vnUnlocked();try{$('ntAsstBox').classList.toggle('locked',!vnUnlocked())}catch(e){}if(document.activeElement!==$('ntNote'))$('ntNote').value=c.note||'';
     const bd=$('ntBadge');bd.textContent=c.on?'ON':'OFF';bd.classList.toggle('on',!!c.on);
@@ -5952,7 +5952,7 @@ function ntSave(){const c={on:$('ntOn').checked,msgs:$('ntMsgs').checked,night:$
   setTimeout(()=>{const P=ntP();if(!P||!P.addListener)return;try{P.addListener('notif',ev=>{try{MICQ.quiet(1500)}catch(e){}NT.last=ev;
     if(!(live&&ws&&ws.readyState===1))return;
     const who=ev.who||'an unknown number',app=ev.app==='phone'?'a normal phone (SIM)':ev.app;
-    const what=ev.kind==='call'?('An incoming '+app+' call from "'+who+'"'+(ev.repeat>1?(' — the '+ev.repeat+'th time in a few minutes'):'')+'.'+(ev.canAnswer?' You can answer or decline it with phone_alert.':''))
+    const what=ev.kind==='call'?('An incoming '+app+' call from "'+who+'"'+(ev.repeat>1?(' — the '+ev.repeat+'th time in a few minutes'):'')+'.'+(ev.canAnswer?' You can answer or decline it with phone_alert. If he then says or types "call attend karo / utha lo" in any words, he means THIS call: do it at once, do not ask which call.':''))
       :('A new '+app+' message from "'+who+'"'+(ev.group?(' in the group "'+ev.group+'"'):'')+': "'+String(ev.text||'').slice(0,300)+'".'+(ev.canReply?' You can reply with phone_alert.':''));
     const asstOn=!!ntCfg().asst,act=asstOn&&NT.asst&&NT.asst[String(who).toLowerCase()]&&Date.now()-NT.asst[String(who).toLowerCase()]<40*60000;
     if(act){try{send({realtimeInput:{text:'(PHONE ALERT — you are already answering '+who+' for him as his AI assistant) '+what+' Tell him in one short line what '+who+' said, then reply to '+who+' yourself with assistant_reply: truthful, only what he told you or what is clearly fine to say; never invent facts, plans, money or personal details; if you do not know, say you will ask him and ask him now.'}})}catch(e){}return}
@@ -9145,7 +9145,8 @@ cap=function(role,text){try{if(role==='You'){const t=String(text||'').trim();con
 (function(){let tries=0,lastLog=0;
   (function hook(){const P=(typeof ntP==='function')?ntP():null;
     if(!P||!P.addListener){if(++tries<20)setTimeout(hook,1500);return}
-    try{P.addListener('ping',function(ev){try{const speaking=ctx&&next>ctx.currentTime+0.05;MICQ.quiet(1700);
+    try{const seenPk={};P.addListener('ping',function(ev){try{const pk=String(ev&&ev.pkg||'');const last=seenPk[pk]||0;seenPk[pk]=Date.now();if(Date.now()-last<60000)return;   /* (2026-12-07) the same app again within a minute (a VPN or music app updating) makes no new sound
+      */const speaking=ctx&&next>ctx.currentTime+0.05;MICQ.quiet(1700);
       if(speaking&&Date.now()-lastLog>20000){lastLog=Date.now();dbg('mic: a notification ('+String(ev&&ev.pkg||'app')+') came while she spoke — its sound is ignored for a moment')}}catch(e){}})}catch(e){}})();
 })();
 /* ==== CALLTEST (2026-12-07): a 45-second test for the future "Mayra answers the call" feature. It only listens with the
@@ -9181,6 +9182,114 @@ cap=function(role,text){try{if(role==='You'){const t=String(text||'').trim();con
         dbg('call test: DONE — '+verdict+' · loud parts '+T.loud+', silent parts '+T.zero+', highest level '+T.max);S('✓');toast('🧪 Test Mukammal — Ab Log Bhejein')}},3000);
   };
 })();
+
+/* ==== CALLFIX (2026-12-07): a WhatsApp voice / video call to a name that is not found in the phone contacts (e.g. the
+   contact is saved "Haseeb Makwl" and he says "Haseeb Makwal"): if that person's WhatsApp chat is open on the screen,
+   the call is made from the chat's own call button; otherwise she asks him which of the closest names he means. ==== */
+const _toolCF=tool;
+tool=async function(n,a){
+  const r=await _toolCF.apply(this,arguments);
+  try{if(n==='call_contact'&&r&&/not found/.test(String(r.error||''))){
+    const mode=String(a&&a.mode||'');const nm=String(a&&a.contact||'').trim();
+    if(/whatsapp/.test(mode)&&nm){const MA=await maOk();
+      if(MA){const m=await getMap(MA);
+        if(/whatsapp/.test(m.app||'')&&waChatOpen(m)){
+          const k=normName(nm),it=m.items||[];
+          const title=it.filter(x=>x.y<14).map(x=>String(x.text||x.desc||'')).join(' ');
+          const t=normName(title),w=k.split(' ').filter(z=>z.length>2);
+          const hit=w.length&&w.filter(z=>t.includes(z.slice(0,Math.max(3,z.length-1)))).length>=Math.ceil(w.length/2);
+          if(hit){const lab=/video/.test(mode)?['Video call','ویڈیو کال']:['Voice call','Audio call','وائس کال','Call'];
+            for(const L of lab){let c=null;try{c=await tool('ui_click',{text:L})}catch(e){}
+              if(c&&!c.error){dbg('call: made from the open WhatsApp chat ("'+nm+'")');try{pplRemember(nm,'','WhatsApp',mode)}catch(e){}
+                return{status:'calling',from:'the open WhatsApp chat',note:'The call is ringing from his open chat with '+nm+'. Tell him in a few words.'}}}}}}}
+    const near=(r.saved||[]).slice(0,3);
+    if(near.length)return Object.assign({},r,{ask_user:'No contact is saved exactly as "'+nm+'". The closest saved names are: '+near.join(', ')+'. Ask him in one short line which one he means (or if the right chat is open in WhatsApp, he can say so). Do NOT call this tool again with the same name.'})}}catch(e){}
+  return r};
+
+/* ==== CALLASSIST (2026-12-07, first version): "Mayra, call utha lo aur baat karo". She answers the WhatsApp call, puts it on
+   speaker, listens through the accessibility mic (the call test showed Android still gives it sound during a WhatsApp call)
+   and talks to the caller as Bilal's assistant: she listens first, answers the greeting, speaks the caller's language,
+   is short and polite, takes a message. When the call ends she tells him a short summary. Unlocked with the
+   WhatsApp Voice Note key. ==== */
+const CA={on:false,t0:0,who:'',gone:0,iv:0};
+const _a11mWantCA=a11mWant;
+a11mWant=function(){if(CA.on&&live)return true;return _a11mWantCA.apply(this,arguments)};
+function caNote(t){try{if(live&&ws&&ws.readyState===1)send({realtimeInput:{text:'[App note, not anybody\'s words: '+t+' Do not mention this note.]'}})}catch(e){}}
+function caCallScreen(m){const it=(m&&m.items)||[];return /whatsapp/.test(m&&m.app||'')&&it.some(x=>/^(end call|leave call|hang up|کال ختم|end)$/i.test(String(x.desc||x.text||'').trim()))}
+async function caEnd(why){if(!CA.on)return;CA.on=false;clearInterval(CA.iv);CA.iv=0;
+  dbg('call assistant: call over ('+why+') after '+Math.round((Date.now()-CA.t0)/1000)+' s');
+  setTimeout(()=>caNote('the phone call with '+(CA.who||'the caller')+' is over. You are talking to Bilal (your user) again, in your normal mode and style. Tell him a short summary now: who called, what they wanted, and any message or promise. If nothing useful was said, say so in one line.'),1200)}
+async function caStart(a){
+  if(typeof vnUnlocked==='function'&&!vnUnlocked())return{error:'locked',message:'Answering calls for him comes with the WhatsApp Voice Note key. Tell him briefly; he can unlock it from the side menu (WhatsApp Voice Note).'};
+  if(CA.on)return{status:'already on the call'};
+  const MA=await maOk();if(!MA)return{error:'Accessibility is off',message:'Tell him to turn on Accessibility for Mayra first.'};
+  let who='';try{const r=await tool('phone_alert',{action:'list'});const c=(r&&r.alerts||[]).find(x=>x.kind==='call'||x.canAnswer);if(c)who=c.who||''}catch(e){}
+  let m=await getMap(MA);
+  if(!caCallScreen(m)){let ans=null;try{ans=await tool('phone_alert',{action:'answer'})}catch(e){}
+    if(!(ans&&ans.ok)){for(const L of ['Accept','Answer','Swipe up to accept','قبول کریں','جواب دیں']){let c=null;try{c=await tool('ui_click',{text:L})}catch(e){}if(c&&!c.error)break}}
+    await zz(1800);m=await getMap(MA)}
+  if(!caCallScreen(m)){await zz(1500);m=await getMap(MA)}
+  if(!caCallScreen(m))return{error:'no WhatsApp call screen found',message:'There is no ringing or open WhatsApp call to answer. Tell him in a few words.'};
+  if(!who){const it=m.items||[];const top=it.filter(x=>x.y<35&&String(x.text||'').trim().length>1&&!/whatsapp|call|encrypted|ringing|calling|\d+:\d+/i.test(String(x.text||''))).map(x=>String(x.text).trim());who=top[0]||''}
+  for(const L of ['Speaker','Speaker on','Turn speaker on','اسپیکر']){let c=null;try{c=await tool('ui_click',{text:L})}catch(e){}if(c&&!c.error)break}
+  CA.on=true;CA.t0=Date.now();CA.who=who;CA.gone=0;
+  try{if(!A11M.on){A11M.busy=true;try{await a11mStart()}finally{A11M.busy=false}}}catch(e){}
+  CA.iv=setInterval(async function(){try{const m2=await getMap(MA);if(caCallScreen(m2)){CA.gone=0}else if(++CA.gone>=2)caEnd('the call screen closed')}catch(e){}},2000);
+  dbg('call assistant: answered the WhatsApp call'+(who?' from "'+who+'"':'')+' — Mayra talks, listening through the accessibility mic');
+  caNote('you are now ON A WHATSAPP CALL with '+(who?'"'+who+'"':'a caller')+'. Bilal asked you to talk to them for him because he is busy. From now until the call ends, the voice you hear is the CALLER, not Bilal. Rules: 1) Listen first; do not speak first. If the caller greets (Assalam o alaikum / hello / any language), answer that greeting the same way (Wa alaikum assalam / hello ji). If nobody says anything for about 3 seconds, say "Assalam o alaikum, ji?" 2) Early on, say who you are: Mayra, Bilal\'s assistant, he is busy right now. 3) Speak the caller\'s language and dialect. 4) From the voice, quietly judge if it is a child, a young person or an elder, man or woman, and use the fitting respect and tone (aap/janab for elders, gentle with children) — never say this judgement aloud. 5) Be polite, warm and short; answer what they ask and help or guide them if you can; no extra talk; if they joke, laugh a little like a real girl would. 6) Here you are a polite assistant, NOT his girlfriend: no romance, no jealousy, no personal talk about you and Bilal. 7) Never share Bilal\'s private things (where he is, money, passwords, other people\'s numbers); if they need him, take their message and say he will call back. 8) When they say goodbye or the talk is clearly finished, say a short warm goodbye, then call call_assist with action=end.');
+  return{status:'answered',caller:who||'unknown',note:'You are on the call now. Follow the call rules you were just given. Do not talk to Bilal until the call ends.'}}
+async function caHang(){const MA=await maOk();
+  for(const L of ['End call','Leave call','Hang up','کال ختم کریں']){let c=null;try{c=await tool('ui_click',{text:L})}catch(e){}if(c&&!c.error)break}
+  await caEnd('Mayra ended it');return{status:'ended',note:'The call is ended. Now tell Bilal the summary.'}}
+try{TOOLS[0].functionDeclarations.push({name:'call_assist',description:'When a WhatsApp call is ringing (or is open) and Bilal asks you to answer it and talk to the caller for him ("call utha lo aur baat karo", "tum baat kar lo"): action=start answers it and you talk to the caller as his assistant. action=end hangs up when the talk is finished. Not for normal "answer the call" without talking (use phone_alert for that).',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'start or end'}},required:['action']}})}catch(e){}
+const _toolCA=tool;
+tool=async function(n,a){a=a||{};if(n==='call_assist')return String(a.action||'start')==='end'?await caHang():await caStart(a);return _toolCA.apply(this,arguments)};
+
+/* ==== RINGCARD (2026-12-07): while a call is ringing the ringtone covers his voice, so (1) a card shows on Mayra's screen
+   with one-tap buttons: "📞 Utha Lo" (answer) and "🤖 Mayra Baat Kare" (she answers and talks to the caller), and
+   (2) she keeps in mind that THIS call is the one he means when he says or types "call utha lo / attend karo". ==== */
+const RING={who:'',app:'',t:0,id:0};
+(function(){
+  const css=document.createElement('style');css.textContent=
+  '#ringCard{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 70px);z-index:2147482500;display:none;padding:14px;border-radius:20px;background:linear-gradient(160deg,#17351f,#0f1f16);border:1px solid rgba(74,222,128,.55);box-shadow:0 12px 40px rgba(0,0,0,.55),0 0 24px rgba(74,222,128,.25);color:#eafff0;font-weight:700}'+
+  '#ringCard.on{display:block;animation:rcIn .35s ease-out}@keyframes rcIn{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}'+
+  '#ringCard .w{font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}#ringCard .w i{font-style:normal;font-size:22px;animation:rcShake 1s infinite}'+
+  '@keyframes rcShake{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}}'+
+  '#ringCard .b{display:flex;gap:8px}#ringCard button{flex:1;border:0;border-radius:14px;padding:12px 6px;font:inherit;font-size:13.5px;color:#fff;cursor:pointer}'+
+  '#ringCard .a{background:linear-gradient(90deg,#16a34a,#22c55e)}#ringCard .m{background:linear-gradient(90deg,#7c3aed,#d946ef)}#ringCard .x{flex:0 0 44px;background:#334155}';
+  document.head.appendChild(css);
+  const c=document.createElement('div');c.id='ringCard';c.dir='ltr';
+  c.innerHTML='<div class="w"><i>📞</i><span class="t" data-noi18n></span></div><div class="b"><button class="a" data-noi18n>📞 Utha Lo</button><button class="m" data-noi18n>🤖 Mayra Baat Kare</button><button class="x">✕</button></div>';
+  document.body.appendChild(c);
+  let hideT=0;const hide=()=>{c.classList.remove('on');clearTimeout(hideT)};
+  c.querySelector('.x').onclick=hide;
+  c.querySelector('.a').onclick=async()=>{hide();try{const r=await tool('phone_alert',{action:'answer'});toast(r&&r.ok?'📞 Call Utha Li':'Call Nahi Uthi')}catch(e){}};
+  c.querySelector('.m').onclick=async()=>{hide();
+    if(!(live&&ws&&ws.readyState===1)){toast('Pehle Mayra Se Baat Shuru Karein (Call Button), Phir Dobara Dabayein');return}
+    try{const r=await tool('call_assist',{action:'start'});if(r&&r.error)toast(String(r.message||r.error).slice(0,90))}catch(e){}};
+  window.__ringShow=function(ev){c.querySelector('.t').textContent=(ev.app&&ev.app!=='phone'?ev.app+' Call: ':'Call: ')+(ev.who||'Unknown Number');
+    c.querySelector('.m').style.display=(typeof vnUnlocked==='function'&&vnUnlocked())?'':'none';
+    c.classList.add('on');clearTimeout(hideT);hideT=setTimeout(hide,45000)};
+  window.__ringHide=hide;
+  let tries=0;(function hook(){const P=(typeof ntP==='function')?ntP():null;if(!P||!P.addListener){if(++tries<20)setTimeout(hook,1500);return}
+    try{P.addListener('notif',function(ev){try{if(!ev||ev.kind!=='call')return;
+      RING.who=ev.who||'';RING.app=ev.app||'';RING.t=Date.now();RING.id=ev.id||0;
+      window.__ringShow(ev);
+      if(live&&ws&&ws.readyState===1){try{send({clientContent:{turns:[{role:'user',parts:[{text:'(App note, not his words: a '+(ev.app==='phone'?'normal phone (SIM)':ev.app)+' call from "'+(ev.who||'unknown')+'" is ringing RIGHT NOW. If he says or types anything like "call attend karo / utha lo / receive karo / uthao", he means THIS call — do not ask which call: answer it with phone_alert action=answer, or with call_assist action=start if he wants you to talk to the caller. The ringtone may cover his voice.)'}]}],turnComplete:false}})}catch(e){}}
+    }catch(e){}})}catch(e){}})();
+  // the card goes away when the ringing is over
+  setInterval(async function(){try{if(!c.classList.contains('on'))return;if(Date.now()-RING.t>45000){hide();return}
+    const P=ntP();if(!P||!P.recent)return;const r=await P.recent();const ev=(r&&r.events||[]).find(e=>e.id===RING.id);if(ev&&ev.canAnswer===false)hide()}catch(e){}},3000);
+})();
+/* "which call?" never: a call that rang in the last minute is the one */
+const _toolRG=tool;
+tool=async function(n,a){const r=await _toolRG.apply(this,arguments);
+  try{if((n==='phone_alert'&&a&&a.action==='answer'||n==='call_assist'&&a&&a.action!=='end')&&r&&r.ok!==false&&!r.error)window.__ringHide&&window.__ringHide()}catch(e){}
+  return r};
+const _sxRG=sysExtra;
+sysExtra=function(){let t=_sxRG.apply(this,arguments);
+  if(RING.t&&Date.now()-RING.t<60000)t+='\nRINGING NOW: a '+(RING.app||'')+' call from "'+(RING.who||'unknown')+'". "Call attend karo / utha lo" means this call: answer it (phone_alert answer) without asking which call.';
+  return t};
 
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;

@@ -122,6 +122,14 @@ public class MayraNotifyService extends NotificationListenerService {
         boolean seen = key != null && !pinged.add(key);
         if (pinged.size() > 300) pinged.clear();
         if (seen && (n.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0) return;
+        // a silent notification (low importance: VPN speed, music, downloads…) makes no sound: no need to hold the mic
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && key != null) {
+                Ranking rk = new Ranking();
+                RankingMap rm = getCurrentRanking();
+                if (rm != null && rm.getRanking(key, rk) && rk.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT) return;
+            }
+        } catch (Throwable ignored) {}
         try { JSONObject o = new JSONObject(); o.put("pkg", pkg); MayraNotifyPlugin.ping(o); } catch (Throwable ignored) {}
     }
 
@@ -351,10 +359,12 @@ public class MayraNotifyService extends NotificationListenerService {
             String lang = sp.getString("lang", "ur");
             String line = null;
             if (!key.isEmpty()) line = writeLine(key, e, sp);
+            if (line == null) for (String k2 : backupKeys(sp)) { line = writeLine(k2, e, sp); if (line != null) break; }   // (2026-12-07) her own key may be used up for today
             if (line == null || line.trim().isEmpty()) line = localLine(e, lang, sp.getString("uname", ""));
             if (e.call) { synchronized (EVENTS) { if (!EVENTS.containsKey(e.id)) return; } }
             boolean spoken = false;
             if (!key.isEmpty() && sp.getBoolean("geminiVoice", true)) spoken = geminiSpeak(key, line, sp.getString("voice", "Leda"), sp);
+            if (!spoken && sp.getBoolean("geminiVoice", true)) for (String k2 : backupKeys(sp)) { spoken = geminiSpeak(k2, line, sp.getString("voice", "Leda"), sp); if (spoken) break; }
             if (!spoken) phoneSpeak(line, lang);
         } catch (Throwable ignored) {}
     }
@@ -424,8 +434,8 @@ public class MayraNotifyService extends NotificationListenerService {
             String[] models = {sp.getString("ttsModel", ""), "gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-flash-tts-latest"};
             for (String m : models) {
                 if (m == null || m.isEmpty()) continue;
-                JSONObject res = post("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + key, body, 9000);
-                if (res == null) continue;
+                JSONObject res = post("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + key, body, 14000);
+                if (res == null) { sp.edit().putString("ttsErr", m + " -> HTTP " + lastCode + " at " + System.currentTimeMillis()).apply(); if (lastCode == 429) break; continue; }
                 String b64 = firstAudio(res);
                 if (b64 == null) continue;
                 sp.edit().putString("ttsModel", m).apply();
@@ -471,8 +481,21 @@ public class MayraNotifyService extends NotificationListenerService {
             Locale loc = "hi".equals(lang) ? new Locale("hi", "IN") : "bn".equals(lang) ? new Locale("bn", "BD") : "ne".equals(lang) ? new Locale("ne", "NP")
                 : "ar".equals(lang) ? new Locale("ar") : "en".equals(lang) ? Locale.US : new Locale("ur", "PK");
             int ok = tts.setLanguage(loc);
-            if (ok < 0 && "ur".equals(lang)) tts.setLanguage(new Locale("hi", "IN"));
-            tts.setSpeechRate(0.98f); tts.setPitch(1.12f);
+            if (ok < 0 && "ur".equals(lang)) { loc = new Locale("hi", "IN"); tts.setLanguage(loc); }
+            // (2026-12-07) only when her Gemini voice cannot be reached: pick the most natural installed voice for this
+            // language (the "network" / high-quality ones sound far less robotic), and a natural pitch
+            try {
+                android.speech.tts.Voice best = null; int bs = -1;
+                java.util.Set<android.speech.tts.Voice> vs = tts.getVoices();
+                if (vs != null) for (android.speech.tts.Voice v : vs) {
+                    if (v.getLocale() == null || !v.getLocale().getLanguage().equals(loc.getLanguage())) continue;
+                    if (v.getFeatures() != null && v.getFeatures().contains("notInstalled")) continue;
+                    int sc = v.getQuality() + (v.isNetworkConnectionRequired() ? 150 : 0) - v.getLatency();
+                    if (sc > bs) { bs = sc; best = v; }
+                }
+                if (best != null) tts.setVoice(best);
+            } catch (Throwable ignored) {}
+            tts.setSpeechRate(0.95f); tts.setPitch(1.0f);
             tts.speak(line, TextToSpeech.QUEUE_FLUSH, null, "mayra-alert");
         } catch (Throwable ignored) {}
     }
@@ -522,6 +545,13 @@ public class MayraNotifyService extends NotificationListenerService {
 
     /* ---------------- small HTTP helpers ---------------- */
 
+    static volatile int lastCode = 0;
+    private static java.util.List<String> backupKeys(SharedPreferences sp) {
+        java.util.List<String> l = new java.util.ArrayList<>(); String main = sp.getString("key", "");
+        for (String n : new String[]{"key2", "key3"}) { String k = sp.getString(n, ""); if (k != null && !k.trim().isEmpty() && !k.equals(main) && !l.contains(k.trim())) l.add(k.trim()); }
+        return l;
+    }
+
     private static JSONObject post(String url, JSONObject body, int timeoutMs) {
         HttpURLConnection c = null;
         try {
@@ -532,13 +562,14 @@ public class MayraNotifyService extends NotificationListenerService {
             byte[] out = body.toString().getBytes("UTF-8");
             OutputStream os = c.getOutputStream(); os.write(out); os.close();
             int code = c.getResponseCode();
+            lastCode = code;
             if (code != 200) return null;
             InputStream is = c.getInputStream();
             ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] buf = new byte[16384]; int k;
             while ((k = is.read(buf)) > 0) bo.write(buf, 0, k);
             is.close();
             return new JSONObject(bo.toString("UTF-8"));
-        } catch (Throwable ex) { return null; }
+        } catch (Throwable ex) { lastCode = -1; return null; }
         finally { if (c != null) try { c.disconnect(); } catch (Exception ignored) {} }
     }
 
