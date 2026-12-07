@@ -414,7 +414,7 @@ async function start(){
   stopping=false;$('start').disabled=true;status('مائیک کی اجازت درکار ہے…');
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:false,autoGainControl:true}});try{stream.getAudioTracks().forEach(t=>{t.onmute=()=>dbg('MIC muted by the system');t.onunmute=()=>dbg('mic unmuted');t.onended=()=>dbg('MIC ended')})}catch(e){}
-    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);outG.connect(cp);cp.connect(ctx.destination);
+    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);try{const ls=ctx.createBiquadFilter(),lm=ctx.createBiquadFilter(),pk=ctx.createBiquadFilter(),hs=ctx.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=210;lm.type='peaking';lm.frequency.value=480;lm.Q.value=1.1;pk.type='peaking';pk.frequency.value=3100;pk.Q.value=1.2;hs.type='highshelf';hs.frequency.value=7200;[ls,lm,pk,hs].forEach(x=>x.gain.value=0);outG.connect(ls);ls.connect(lm);lm.connect(pk);pk.connect(hs);hs.connect(cp);window.__dvN={ls,lm,pk,hs};try{dvApply()}catch(e){}}catch(e){outG.connect(cp)}try{cp.threshold.value=-30;cp.knee.value=10;cp.ratio.value=4;cp.attack.value=0.004;cp.release.value=0.25}catch(e){}const mk=ctx.createGain();mk.gain.value=2.3;const lim=ctx.createDynamicsCompressor();try{lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.1}catch(e){}cp.connect(mk);mk.connect(lim);lim.connect(ctx.destination);
     status('Gemini سے جڑ رہا ہے…');
     const w=ws=new WebSocket(URL_+encodeURIComponent(key));
     w.addEventListener('open',function(){if(w===ws)status('Gemini سے کنکشن ہو گیا، سیٹ اپ ہو رہا ہے…')});
@@ -1429,7 +1429,7 @@ function accRefresh(){const MA=plug('MayraAccess');if(!(NATIVE&&MA)){$('accInfo'
 $('accBtn').onclick=()=>{const MA=plug('MayraAccess');if(NATIVE&&MA)MA.openSettings();else toast('This works only in the Android app build.')};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(accRefresh,600)});accRefresh();
 let want=false;
-document.addEventListener('visibilitychange',()=>{if(document.hidden){dbg('app hidden');if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{})}else{dbg('app visible');setTimeout(()=>{if(!want||document.hidden)return;const vnBusy=!!(window.__vnActive&&window.__vnActive())||!!window.__vnMicOff;const dead=!vnBusy&&live&&(!ws||ws.readyState!==1||!stream||!stream.getAudioTracks().some(t=>t.readyState==='live'));if(vnBusy)dbg('app visible during a voice note: the talk is kept');if(dead){stopping=false;cleanup()}if(!live&&!ws){stopping=false;tries=0;start()}},700)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){dbg('app hidden');if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{})}else{dbg('app visible');setTimeout(()=>{if(!want||document.hidden)return;const vnBusy=!!(window.__vnActive&&window.__vnActive())||!!window.__vnMicOff;const dead=!vnBusy&&live&&(!ws||ws.readyState!==1||!stream||!stream.getAudioTracks().some(t=>t.readyState==='live'));if(vnBusy)dbg('app visible during a voice note: the talk is kept');if(dead&&ws&&ws.readyState===1&&ctx&&!A11M.on){(async function(){try{const st=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:false,autoGainControl:true}});try{if(src)src.disconnect()}catch(e){}stream=st;src=ctx.createMediaStreamSource(stream);if(node)src.connect(node);dbg('app visible: mic taken back, the talk goes on (no restart)')}catch(e){dbg('app visible: mic could not be taken back ('+e+') — restarting the talk');stopping=false;cleanup()}})()}else if(dead&&!(ws&&ws.readyState===1&&A11M.on)){stopping=false;cleanup()}if(!live&&!ws){stopping=false;tries=0;start()}},700)}});
 let micLvl=0,lastTalk=-9;
 let ang=0,tPrev=0;const eRings=[...document.querySelectorAll('#edgeA .l0,#edgeB .l0')];
 function edgeFx(t){document.body.classList.toggle('incall',!!live);const act=Math.max(lvl,micLvl);micLvl*=.9;if(act>.1)lastTalk=t;
@@ -9289,6 +9289,76 @@ tool=async function(n,a){const r=await _toolRG.apply(this,arguments);
 const _sxRG=sysExtra;
 sysExtra=function(){let t=_sxRG.apply(this,arguments);
   if(RING.t&&Date.now()-RING.t<60000)t+='\nRINGING NOW: a '+(RING.app||'')+' call from "'+(RING.who||'unknown')+'". "Call attend karo / utha lo" means this call: answer it (phone_alert answer) without asking which call.';
+  return t};
+
+/* ==== TASKFIX (2026-12-07 evening): (1) a voice note's voice starts being made the moment he asks (while WhatsApp opens),
+   so there is no 6-7 s silence before the mic; her clearer "live voice" (the one that reads the news well) is tried first,
+   the speech service only if it is late — and only one of them is made; (2) the same text is never sent twice in a row;
+   (3) the same app is not opened twice at once; (4) a failed task is retried by her, not dropped for small talk;
+   she never presses Home / Back on her own. ==== */
+const VNPRE={};   // message → {p: promise, t}
+/* live voice first (clear pronunciation, like the news); the speech service starts only if the live voice is late (7 s) or fails */
+async function vnTTSLive(text){const t0=Date.now();const fixed=await vnScriptFix(emojiOff(text));const svcF=_vnTTSFIX;
+  return await new Promise(function(ok,no){let done=false,svc=false,liveFail=false;
+    const win=(v,who)=>{if(done)return;done=true;dbg('voice note: voice ready in '+((Date.now()-t0)/1000).toFixed(1)+'s ('+who+')');ok(v)};
+    const runSvc=()=>{if(svc||done)return;svc=true;svcF.call(null,fixed).then(v=>win(v,'speech service'),e=>{if(!done&&liveFail){done=true;no(e)}else if(!done)svc='failed'})};
+    vnSideVoice(fixed,20000).then(v=>win(v,'live voice'),e=>{liveFail=true;if(svc==='failed'&&!done){done=true;no(e)}else runSvc()});
+    setTimeout(runSvc,7000)})}
+vnTTS=function(text){const k=String(text||'').trim();const c=VNPRE[k];
+  if(c&&Date.now()-c.t<60000){delete VNPRE[k];dbg('voice note: using the voice made while WhatsApp opened');return c.p}
+  return vnTTSLive(text)};
+function vnPrefetch(msg){const k=String(msg||'').trim();if(!k||VNPRE[k])return;const p=vnTTSLive(k);p.catch(()=>{});VNPRE[k]={p,t:Date.now()};
+  setTimeout(()=>{if(VNPRE[k]&&Date.now()-VNPRE[k].t>=60000)delete VNPRE[k]},61000)}
+const SENT={k:'',t:0};const OPENING={};
+function simTxt(a,b){a=String(a||'').replace(/[\s،,.!?؟۔]+/g,' ').trim();b=String(b||'').replace(/[\s،,.!?؟۔]+/g,' ').trim();if(!a||!b)return 0;if(a===b)return 1;
+  const A=new Set(a.split(' ')),B=new Set(b.split(' '));let n=0;A.forEach(w=>{if(B.has(w))n++});return n/Math.max(A.size,B.size)}
+const _toolTF=tool;
+tool=async function(n,a){a=a||{};
+  if((n==='whatsapp_voice'||n==='open_whatsapp'&&a.message)&&String(a.message||'').trim()){
+    if(n==='whatsapp_voice'||/voice|وائس|آواز/i.test(String(a.kind||a.type||'')))try{vnPrefetch(String(a.message).trim())}catch(e){}}
+  if(n==='whatsapp_chat'&&/send_text/.test(String(a.action||''))||n==='ui_send'&&a.text){const msg=String(a.message||a.text||'');
+    if(SENT.k&&Date.now()-SENT.t<20000&&simTxt(SENT.k,msg)>=0.5)return{status:'already sent',note:'This (or almost the same) message was sent a few seconds ago. Do NOT send it again. Tell him it is sent.'}}
+  if(n==='open_app'||n==='youtube'){const k=n+'|'+String(a.app||a.query||'').toLowerCase();
+    if(OPENING[k]&&Date.now()-OPENING[k].t<4000)return await OPENING[k].p}
+  let p=_toolTF.apply(this,arguments);
+  if(n==='open_app'||n==='youtube'){const k=n+'|'+String(a.app||a.query||'').toLowerCase();OPENING[k]={p,t:Date.now()}}
+  const r=await p;
+  try{if(n==='whatsapp_chat'&&/send_text/.test(String(a.action||''))&&r&&r.ok){SENT.k=String(a.message||'');SENT.t=Date.now()}
+    if(r&&r.error&&/^(whatsapp_voice|whatsapp_chat|open_whatsapp|call_contact|send_sms|ui_send)$/.test(n)&&!r.retry_note)r.retry_note='This step failed. Do not change the subject and do not start small talk. Try again yourself once in another way (for example open the chat first, then whatsapp_chat send_voice / send_text). If it still fails, tell him honestly in one line what is blocking.'}catch(e){}
+  return r};
+const _sxTF=sysExtra;
+sysExtra=function(){return _sxTF.apply(this,arguments)+'\nUNFINISHED TASK: while a task he gave is not done, never switch to small talk ("aur sunao, kya haal hai"); fix it or retry, then report. NEVER press Home or Back (ui_global) unless he asks for it — he may be using another app. PRONUNCIATION: speak every Urdu word fully and clearly, especially کھ، گھ، چھ، ٹھ، پھ، تھ، بھ (کھیلنا not چیلنا), at a calm pace — never swallow sounds.'};
+
+const _sxLOUD=sysExtra;sysExtra=function(){return _sxLOUD.apply(this,arguments)+'\nVOICE LEVEL: keep a normal, clear speaking loudness all the time. Never drop to a whisper or a very soft voice on your own; speak softly only when he asks for it (and go back to normal when that moment is over).'};
+/* ==== DEEPVOICE (2026-12-07): "🎧 Deep Voice" switch (off by default). On: her voice gets warmth and depth (a little more
+   low body), the soft "air" of breath and lips comes forward, harsh edges are softened; before a new reply she takes a
+   soft natural breath (not every time); and she is told to let her natural breathing, small sighs and pauses be heard. ==== */
+const DV={K:'mayra_deepvoice'};
+function dvOn(){try{return localStorage.getItem(DV.K)==='1'}catch(e){return false}}
+function dvApply(){try{const N=window.__dvN;if(!N)return;const on=dvOn()&&!(typeof VNT!=='undefined'&&VNT.active);const t=ctx?ctx.currentTime:0;
+  N.ls.gain.setTargetAtTime(on?3.5:0,t,0.05);N.lm.gain.setTargetAtTime(on?-2:0,t,0.05);N.pk.gain.setTargetAtTime(on?-1.5:0,t,0.05);N.hs.gain.setTargetAtTime(on?3.5:0,t,0.05)}catch(e){}}
+(function(){try{const host=$('vsBox');if(!host)return;const w=document.createElement('label');w.style.cssText='display:block;margin:4px 0 2px;font-size:13px';
+  w.innerHTML='<input type="checkbox" id="dvOn"> 🎧 Deep Voice · Gehri, Qudrati Awaz (Saans Ke Saath)';host.appendChild(w);
+  const n=document.createElement('div');n.className='small';n.style.cssText='opacity:.75;font-size:12px;margin:0 0 8px';n.textContent='Warmer, deeper voice with soft natural breaths. Turn off for the normal voice.';host.appendChild(n);
+  const c=$('dvOn');c.checked=dvOn();c.onchange=function(){try{localStorage.setItem(DV.K,c.checked?'1':'0')}catch(e){}dvApply();toast(c.checked?'🎧 Deep Voice: On':'🎧 Deep Voice: Off')}}catch(e){}})();
+/* a soft breath made in the app (filtered air, shaped like a real inhale); never inside a voice note */
+function dvBreath(at){try{if(!ctx||!an)return 0;const dur=0.30+Math.random()*0.14,sr=ctx.sampleRate,n=Math.floor(sr*dur);
+  const b=ctx.createBuffer(1,n,sr),d=b.getChannelData(0);let p=0;
+  for(let i=0;i<n;i++){const w=Math.random()*2-1;p=0.97*p+0.03*w;const x=i/n;   // soft, slightly coloured air
+    const env=x<0.55?Math.pow(x/0.55,1.6):Math.pow((1-x)/0.45,1.3);d[i]=(w*0.55+p*3.2)*env}
+  const s=ctx.createBufferSource();s.buffer=b;
+  const bp=ctx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500+Math.random()*700;bp.Q.value=0.7;
+  const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=380;
+  const g=ctx.createGain();g.gain.value=0.05+Math.random()*0.025;
+  s.connect(hp);hp.connect(bp);bp.connect(g);g.connect(an);s.start(at);return dur}catch(e){return 0}}
+const _playDV=play;
+play=function(u){try{if(dvOn()&&ctx&&!(typeof VNT!=='undefined'&&VNT.active)&&!(typeof VN!=='undefined'&&VN.phase)&&next<ctx.currentTime-1.2&&Math.random()<0.6){
+    const at=ctx.currentTime+0.03,d=dvBreath(at);if(d)next=at+d+0.06}}catch(e){}
+  return _playDV.apply(this,arguments)};
+setInterval(dvApply,1500);   // also keeps it off while a voice note is recorded
+const _sxDV=sysExtra;
+sysExtra=function(){let t=_sxDV.apply(this,arguments);
+  if(dvOn())t+='\nDEEP, NATURAL VOICE: speak like a real young woman talking close to the phone — let your natural breathing be heard: a soft breath before a longer sentence, a small sigh or a breathy laugh when it fits, little natural pauses, the voice warm and a bit low. Never say these things as words (never "sighs", "breathes"); just do them, and keep it natural, not in every sentence.';
   return t};
 
 /* every tool call is logged here, as the outermost layer */
