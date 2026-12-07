@@ -56,6 +56,16 @@ public class MayraNotifyPlugin extends Plugin {
         } catch (Exception e) { return false; }
     }
 
+    /* (2026-12-07) "a notification just came" (any app), sent at once so the page can ignore its beep for a moment */
+    static void ping(JSONObject ev) {
+        final MayraNotifyPlugin p = inst;
+        if (p == null || p.getBridge() == null) return;
+        try {
+            final JSObject o = JSObject.fromJSONObject(ev);
+            new Handler(Looper.getMainLooper()).post(() -> { try { p.notifyListeners("ping", o); } catch (Exception ignored) {} });
+        } catch (Exception ignored) {}
+    }
+
     private SharedPreferences sp() { return MayraNotifyService.prefs(getContext()); }
 
     @PluginMethod

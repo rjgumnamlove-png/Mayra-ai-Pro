@@ -106,7 +106,23 @@ public class MayraNotifyService extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
+        try { ping(sbn); } catch (Throwable ignored) {}
         try { handle(sbn); } catch (Throwable ignored) {}
+    }
+
+    /* (2026-12-07) any app's notification that may make a sound: tell the page at once, so a beep that reaches the mic
+       while Mayra speaks does not stop her. Silent updates (ongoing, progress, "alert only once" repeats) are skipped. */
+    private final java.util.Set<String> pinged = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+    private void ping(StatusBarNotification sbn) {
+        String pkg = sbn.getPackageName(); if (pkg == null || pkg.equals(getPackageName())) return;
+        Notification n = sbn.getNotification(); if (n == null) return;
+        if ((n.flags & Notification.FLAG_ONGOING_EVENT) != 0 && !Notification.CATEGORY_CALL.equals(n.category)) return;
+        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+        String key = sbn.getKey();
+        boolean seen = key != null && !pinged.add(key);
+        if (pinged.size() > 300) pinged.clear();
+        if (seen && (n.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0) return;
+        try { JSONObject o = new JSONObject(); o.put("pkg", pkg); MayraNotifyPlugin.ping(o); } catch (Throwable ignored) {}
     }
 
     @Override

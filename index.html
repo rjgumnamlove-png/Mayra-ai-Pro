@@ -437,7 +437,7 @@ function setupMsg(){return {setup:{
       model:'models/'+modelName(),
       generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:(window.__tcVoice&&window.__tcVoice())||$('voice').value}}}},
       systemInstruction:{parts:[{text:SPEAK_ONLY+persona()+sysExtra()}]},
-      inputAudioTranscription:{},outputAudioTranscription:{},tools:(function(T){return $('gs').checked?[{googleSearch:{}}].concat(T):T})(window.__tcFilter?window.__tcFilter(TOOLS):TOOLS),...(noExtras?{}:{realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_HIGH',prefixPaddingMs:160,silenceDurationMs:700},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}})}}}
+      inputAudioTranscription:{},outputAudioTranscription:{},tools:(function(T){return $('gs').checked?[{googleSearch:{}}].concat(T):T})(window.__tcFilter?window.__tcFilter(TOOLS):TOOLS),...(noExtras?{}:{realtimeInputConfig:{automaticActivityDetection:{startOfSpeechSensitivity:'START_SENSITIVITY_LOW',prefixPaddingMs:240,silenceDurationMs:800},activityHandling:'START_OF_ACTIVITY_INTERRUPTS'},contextWindowCompression:{slidingWindow:{}},sessionResumption:resumeHandle?{handle:resumeHandle}:{}})}}}
 function wsCloseHandler(w){return e=>{dbg('websocket closed, code='+e.code+(e.reason?' — '+String(e.reason).slice(0,160):'')+(e.code===1007&&window.__wsLast?' · last sent: '+window.__wsLast.join(' | '):''));
        if(w===ws&&!live&&!stopping){status('⚠ Gemini کنکشن بند ہوا: کوڈ '+e.code+(e.reason?' · '+e.reason:''))}
       if(w!==ws)return;
@@ -8049,7 +8049,7 @@ function vnSideVoice(text,ms){text=emojiOff(text);return new Promise(function(ok
   const T=setTimeout(function(){fin(new Error('side voice took too long'))},ms||25000);
   w.onopen=function(){const m=/2\.5/.test(modelName())?modelName():SIDEV.model;
     w.send(JSON.stringify({setup:{model:'models/'+m,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:(window.__tcVoice&&window.__tcVoice())||$('voice').value||'Aoede'}}}},
-      systemInstruction:{parts:[{text:'You are only a voice for a voice message. Read aloud exactly the words the user gives you, nothing else — no greeting, no "okay", no answer, no comment, no name added. Speak them like a warm, lively young woman talking to a friend: natural pace, real feeling that fits the words, correct native pronunciation for the language they are written in.'}]},
+      systemInstruction:{parts:[{text:'You are only a voice for a voice message. Read aloud exactly the words the user gives you, nothing else — no greeting, no "okay", no answer, no comment, no name added. Speak them like a normal voice message to a friend: calm and soft, a little slower than normal talk, short natural pauses between phrases, real feeling that fits the words, every word fully and correctly pronounced in its own language (no rushing, no swallowed sounds).'}]},
       outputAudioTranscription:{}}}))};
   w.onmessage=async function(ev){try{let d=ev.data;if(d instanceof Blob)d=await d.text();const j=JSON.parse(d);
     if(j.setupComplete){w.send(JSON.stringify({realtimeInput:{text:'Read this aloud exactly, nothing else: «'+text+'»'}}));return}
@@ -8399,7 +8399,7 @@ vnTTS=async function(text){const t0=Date.now();const fixed=await vnScriptFix(emo
 // calm pace for the speech service: a short style line in front of the words (it is not read aloud)
 (function(){const orig=window.fetch;window.fetch=function(u,o){try{if(typeof u==='string'&&/-tts:generateContent/.test(u)&&o&&typeof o.body==='string'){const b=JSON.parse(o.body);
       const p=b.contents&&b.contents[0]&&b.contents[0].parts&&b.contents[0].parts[0];
-      if(p&&typeof p.text==='string'&&!/^Say /.test(p.text)){p.text='Say this like a warm young woman talking to a friend, at a relaxed, unhurried pace, every word clear and correctly pronounced: '+p.text;o=Object.assign({},o,{body:JSON.stringify(b)})}}}catch(e){}
+      if(p&&typeof p.text==='string'&&!/^Say /.test(p.text)){p.text='Say this like a normal voice message to a friend: calm and soft, a little slower than normal talk, short natural pauses between phrases, every word fully and correctly pronounced in its own language (no rushing, no swallowed sounds): '+p.text;o=Object.assign({},o,{body:JSON.stringify(b)})}}}catch(e){}
     return orig.call(this,u,o)}})();
 // (4) "ruko / meri baat suno / bas" stops her long answer at once
 const STOP_RX=/(^|\s)(ruko|ruk\s*jao|ruk\s*ja|rukk?o|bas\s*karo|bas|chup|chup\s*karo|stop|wait|suno|meri\s*baat\s*suno|ek\s*minute|ek\s*second|رکو|رک\s*جاؤ|رکو\s*ذرا|بس|بس\s*کرو|چپ|چپ\s*کرو|سنو|میری\s*بات\s*سنو|ایک\s*منٹ|रुको|बस|चुप|सुनो|থামো|শোনো|চুপ)(\s|$|[.!?،۔])/i;
@@ -9061,6 +9061,125 @@ sysExtra=function(){return _sxZM.apply(this,arguments)+'\nCAMERA / SCANNER: if a
     c.addEventListener('change',()=>{try{localStorage.setItem(K,c.checked?'1':'0')}catch(e){}o.textContent=c.checked?'ON':'OFF';tick()})}
   addSw();setTimeout(addSw,1500);
   window.__mchar={tick:tick};
+})();
+
+/* ==== ADSKIP (2026-12-07): after she plays a song or video on YouTube / YouTube Music / Facebook (or when he asks), she
+   keeps an eye on the screen: when an ad comes she tells him, presses "Skip" as soon as it shows, and tells him when the
+   song starts. Ads that cannot be skipped: she says so. Watching runs only for a short time after her own action. ==== */
+const ADS={until:0,busy:false,inAd:false,told:false,skips:0,lastSkip:0,t:0};
+const AD_APPS=/youtube|com\.google\.android\.apps\.youtube|facebook|com\.facebook\.katana|com\.facebook\.lite/i;
+const AD_SKIP=/^(skip|skip ad|skip ads|skip ad[s]? ?›?|skip ▸|اسکپ|اسکِپ|विज्ञापन छोड़ें|छोड़ें|বিজ্ঞাপন এড়িয়ে যান)$/i;
+const AD_MARK=/^(ad|ads|ad ·.*|ad \d.*|video will (play|resume) after ad.*|your video will begin in.*|ad will end in.*|اشتہار|विज्ञापन)$/i, AD_MARK_YT=/^(sponsored|visit advertiser|visit site|سپانسرڈ|प्रायोजित)$/i;
+function adArm(ms){ADS.until=Math.max(ADS.until,Date.now()+(ms||100000));if(!ADS.t)ADS.t=setInterval(adTick,1300)}
+function adNote(t){try{if(live&&ws&&ws.readyState===1&&!(typeof VN!=='undefined'&&VN.phase))send({realtimeInput:{text:'[App note, not his words: '+t+' One short natural sentence in his language. Do not mention this note.]'}})}catch(e){}}
+async function adTick(){
+  if(Date.now()>ADS.until){clearInterval(ADS.t);ADS.t=0;ADS.inAd=false;ADS.told=false;return}
+  if(ADS.busy)return;ADS.busy=true;
+  try{const MA=await maOk();if(!MA)return;const m=await getMap(MA);
+    if(!AD_APPS.test(m.app||'')){return}
+    const it=m.items||[],lb=x=>String(x.text||x.desc||'').trim();
+    const skip=it.find(x=>AD_SKIP.test(lb(x))||/^skip ad/i.test(lb(x)));
+    const yt=/youtube/i.test(m.app||'');const mark=it.some(x=>AD_MARK.test(lb(x))||yt&&AD_MARK_YT.test(lb(x)))||!!skip;
+    if(skip&&Date.now()-ADS.lastSkip>2500){
+      ADS.lastSkip=Date.now();let ok=false;
+      try{const r=await tool('ui_click',{text:lb(skip)});ok=!(r&&r.error)}catch(e){}
+      if(ok){ADS.skips++;dbg('ads: pressed "'+lb(skip)+'"');ADS.until=Math.max(ADS.until,Date.now()+25000);
+        setTimeout(async()=>{try{const m2=await getMap(MA);const still=(m2.items||[]).some(x=>{const t=String(x.text||x.desc||'').trim();return AD_MARK.test(t)||AD_SKIP.test(t)});
+          if(!still){ADS.inAd=false;ADS.told=false;adNote('you skipped the ad; his song / video is playing now. Tell him to enjoy it.')}}catch(e){}},1800)}
+      return}
+    if(mark&&!ADS.inAd){ADS.inAd=true;ADS.until=Math.max(ADS.until,Date.now()+70000);
+      if(!ADS.told){ADS.told=true;const fb=/facebook/i.test(m.app||'');
+        adNote(fb?'an ad is playing before his Facebook video. You will skip it if a Skip button shows; Facebook ads often cannot be skipped, then it ends by itself in a few seconds.':'an ad is playing before his song / video on YouTube. Tell him you will skip it as soon as the Skip button shows (YouTube shows it after about 5 seconds).');dbg('ads: an ad is on the screen')}}
+    else if(!mark&&ADS.inAd){ADS.inAd=false;ADS.told=false;if(!ADS.skips)adNote('the ad ended by itself (it could not be skipped); his song / video is playing now.');ADS.skips=0}
+  }catch(e){}finally{ADS.busy=false}}
+try{TOOLS[0].functionDeclarations.push({name:'skip_ad',description:'Skip the ad on YouTube / YouTube Music / Facebook now, or keep watching and skip it as soon as the Skip button shows. Use when he says "ad skip karo" or an ad is playing. (After you play a song or video there, this already runs by itself.)',parameters:{type:'OBJECT',properties:{}}})}catch(e){}
+const _toolAD=tool;
+tool=async function(n,a){a=a||{};
+  if(n==='skip_ad'){adArm(90000);await adTick();return{status:ADS.inAd?'watching the ad: it will be skipped as soon as the Skip button shows':'watching for ads for the next minute and a half',note:'Tell him in a few words.'}}
+  const r=await _toolAD.apply(this,arguments);
+  try{if(!(r&&r.error)){
+    const app=String(a.app||a.name||'').toLowerCase();
+    if(n==='youtube'||(n==='open_app'||n==='phone_more')&&/youtube|facebook|fb\b/.test(app))adArm(120000);
+    else if(/^ui_(click|tap|send|double_tap)$/.test(n)&&AD_APPS.test(String(FRONT&&FRONT.app||'')))adArm(90000);
+  }}catch(e){}
+  return r};
+const _sxAD=sysExtra;
+sysExtra=function(){return _sxAD.apply(this,arguments)+'\nADS: after you play a song or video on YouTube or Facebook, the app watches for ads and presses "Skip" for you; when you get a note about an ad, just tell him briefly. If he asks to skip an ad, call skip_ad.'};
+
+/* ==== LANGFIX (2026-12-07): (1) "talk to me in Arabic / Bangla / Urdu…" changes only her language (no teacher mode), and it
+   stays until he changes it again; (2) WhatsApp Business opens when he asks for it; (3) voice notes are spoken calmer and
+   clearer; (4) noise-made words ("Bonjour.", "¿Lo sé?") are not shown as his words. ==== */
+const TLANG={K:'mayra_talk_lang'};
+function tlGet(){try{return localStorage.getItem(TLANG.K)||''}catch(e){return ''}}
+try{TOOLS[0].functionDeclarations.push({name:'set_talk_language',description:'He asks you to talk in a language ("mujh se Arabic mein baat karo", "Bangla te kotha bolo", "ab Urdu mein bolo", "speak English"): call this and from now on answer ONLY in that language, in the SAME mode (never switch to teacher mode for this). language = the language name in English, e.g. Arabic, Bangla, Urdu, English, Hindi, Nepali, Pashto, Punjabi. language = auto when he says "jis zuban mein main bolun".',parameters:{type:'OBJECT',properties:{language:{type:'STRING'}},required:['language']}})}catch(e){}
+setTimeout(function(){try{const D=TOOLS[0].functionDeclarations,sm=D.find(x=>x.name==='switch_mode');if(sm)sm.description='NEVER use this when he only asks you to talk in another language (Arabic, Bangla, English…): for that call set_talk_language and stay in this mode. '+sm.description}catch(e){}},0);   // switch_mode is declared further down
+const _toolLF=tool;
+tool=async function(n,a){a=a||{};
+  if(n==='set_talk_language'){const L=String(a.language||'').trim();
+    if(!L||/^auto$/i.test(L)){try{localStorage.removeItem(TLANG.K)}catch(e){}try{$('lang').value='auto';saveAll()}catch(e){}dbg('language: back to auto');return{status:'ok: answer in the language he speaks',note:'Say it in a few words.'}}
+    try{localStorage.setItem(TLANG.K,L)}catch(e){}
+    try{const map={urdu:'اردو',english:'English',arabic:'Arabic (العربية)',bangla:'Bangla (বাংলা)',bengali:'Bangla (বাংলা)',hindi:'Hindi (हिन्दी)',nepali:'Nepali (नेपाली)',pashto:'پشتو',punjabi:'پنجابی',sindhi:'سندھی',balochi:'بلوچی',saraiki:'سرائیکی',persian:'Persian (فارسی)',farsi:'Persian (فارسی)'};
+      const v=map[L.toLowerCase()];if(v&&[...$('lang').options].some(o=>o.value===v)){$('lang').value=v;try{saveAll()}catch(e){}}}catch(e){}
+    dbg('language: he asked for '+L+' (mode stays the same)');
+    return{status:'ok',language:L,note:'From this moment answer ONLY in '+L+', in this same mode, until he asks for another language. Say a short line in '+L+' now.'}}
+  if(n==='open_app'||n==='phone_more'&&a.action==='open_app'){const ap=String(a.app||a.name||'');
+    if(/business|w4b|بزنس|बिज़नेस|ব্যবসা/i.test(ap)&&/whats|wa\b|واٹس|وٹس|व्हाट्स|হোয়াটস/i.test(ap)||/^(wa ?business|w4b)$/i.test(ap.trim())){
+      const MA=plug('MayraAccess');let ok=false;if(NATIVE&&MA&&MA.openApp){try{const r=await MA.openApp({pkg:'com.whatsapp.w4b'});ok=!!(r&&r.ok)}catch(e){}}
+      if(!ok)return{error:'WhatsApp Business did not open (is it installed?)'};
+      dbg('open app: WhatsApp Business');return{status:'opened',opened:true,app:'WhatsApp Business',note:'WhatsApp Business is open (his second WhatsApp). Use ui_read / ui_click inside it.'}}}
+  return _toolLF.apply(this,arguments)};
+const _sxLF=sysExtra;
+sysExtra=function(){let t=_sxLF.apply(this,arguments);const L=tlGet();
+  if(L)t+='\nLANGUAGE (he asked): speak ONLY in '+L+' from now on, whatever the mode, until he asks for another language. Do not switch mode for this.';
+  return t+'\nWHATSAPP APPS: he has two: normal WhatsApp and WhatsApp Business (W4B). "Business WhatsApp / WhatsApp Business / بزنس واٹس ایپ" means open_app app="whatsapp business".'};
+/* words made from noise are not shown as his words */
+const LF_JUNK=/^[\s"'.,!?¿¡…-]*(bonjour|merci|gracias|lo s[eé]|s[ií]|oui|non|hola|danke|ciao|thank you\.?|thanks for watching|sous-titr\w*|¿[^?]{0,20}\?)[\s"'.,!?¿¡…-]*$/i;
+const _capLF=cap;
+cap=function(role,text){try{if(role==='You'){const t=String(text||'').trim();const L=$('lang').value||'';
+    if(t&&L!=='English'&&(LF_JUNK.test(t)||(/[¿¡ñçàèéêùû]/i.test(t)&&t.length<30))){dbg('chat: not shown (made from noise): «'+t.slice(0,30)+'»');return}}}catch(e){}
+  return _capLF.apply(this,arguments)};
+
+/* ==== NOTIFPING (2026-12-07): ANY app's notification (YouTube, Facebook, SMS, system…) tells the page at once; while she is
+   speaking, the mic sends silence for 1.7 s so the notification beep never stops her. His real voice still stops her after
+   that moment. (Needs the newer APK and Notification access, the same one Call & Message Alerts uses.) ==== */
+(function(){let tries=0,lastLog=0;
+  (function hook(){const P=(typeof ntP==='function')?ntP():null;
+    if(!P||!P.addListener){if(++tries<20)setTimeout(hook,1500);return}
+    try{P.addListener('ping',function(ev){try{const speaking=ctx&&next>ctx.currentTime+0.05;MICQ.quiet(1700);
+      if(speaking&&Date.now()-lastLog>20000){lastLog=Date.now();dbg('mic: a notification ('+String(ev&&ev.pkg||'app')+') came while she spoke — its sound is ignored for a moment')}}catch(e){}})}catch(e){}})();
+})();
+/* ==== CALLTEST (2026-12-07): a 45-second test for the future "Mayra answers the call" feature. It only listens with the
+   accessibility mic and writes in the log, every 3 s, whether sound reaches Mayra during a WhatsApp / SIM call or Android
+   gives her silence. It changes nothing else. ==== */
+(function(){
+  const row=document.getElementById('ntB2');if(!row||!row.closest)return;const host=row.closest('.ntRow');if(!host)return;
+  const w=document.createElement('div');w.className='ntRow';
+  w.innerHTML='<span data-noi18n>🧪 Call Test (45 Sec)<small style="display:block;font-size:10.5px;opacity:.75;font-weight:600">Dabayein, Phir Kisi Se WhatsApp / SIM Call Karwayein, Speaker On, Wo 10 Sec Bole. Phir Log Bhejein.</small></span><b id="ctS">—</b><button type="button" class="ntBtn" id="ctB" data-noi18n>Start</button>';
+  host.insertAdjacentElement('afterend',w);
+  const S=t=>{try{document.getElementById('ctS').textContent=t}catch(e){}};
+  let run=false;
+  document.getElementById('ctB').onclick=async function(){
+    if(run)return;const MA=plug('MayraAccess');
+    if(!(NATIVE&&MA&&MA.a11yMicStart&&MA.addListener)){toast('Ye Test Sirf Phone App Mein Chalta Hai (Accessibility On Ho)');return}
+    run=true;S('…');let started=false,sub=null;
+    const B={n:0,zero:0,sum:0,peak:0},T={secs:0,loud:0,zero:0,max:0};
+    try{if(!A11M.on){const r=await MA.a11yMicStart();if(!r||!r.ok){toast('Accessibility Mic Start Nahi Hua: '+(r&&r.error||'?'));run=false;S('✕');return}started=true}}catch(e){run=false;S('✕');return}
+    try{sub=await MA.addListener('a11yMic',function(e){try{if(!e||!e.d)return;const bin=atob(e.d);let s=0,pk=0,nz=0;const n=bin.length>>1;
+      for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;const a=Math.abs(v);s+=a;if(a>pk)pk=a;if(a)nz++}
+      B.n++;if(!nz)B.zero++;B.sum+=n?s/n:0;if(pk>B.peak)B.peak=pk}catch(x){}})}catch(e){}
+    dbg('call test: started — now get a WhatsApp or SIM call, answer it on speaker and let the other person talk');toast('🧪 Call Test Shuru — Ab Call Karwayein');
+    const t0=Date.now();
+    const iv=setInterval(function(){
+      const sec=Math.round((Date.now()-t0)/1000);const avg=B.n?Math.round(B.sum/B.n):0,zero=B.n&&B.zero>=B.n*0.9;
+      T.secs++;if(zero)T.zero++;else if(avg>300)T.loud++;if(avg>T.max)T.max=avg;
+      dbg('call test '+sec+'s: '+(B.n?(zero?'SILENCE from Android (mic taken by the call)':'sound level '+avg+' (peak '+B.peak+')'):'no mic frames'));
+      S(sec+'s');B.n=B.zero=B.sum=B.peak=0;
+      if(sec>=45){clearInterval(iv);try{if(sub&&sub.remove)sub.remove()}catch(e){}
+        if(started){try{MA.a11yMicStop()}catch(e){}}
+        run=false;
+        const verdict=T.zero>=3&&T.loud===0?'Android gave silence during the call (Mayra cannot hear the caller this way)':T.loud>=2?'sound reached Mayra (she may be able to hear the caller)':'unclear (was there a call on speaker with talking?)';
+        dbg('call test: DONE — '+verdict+' · loud parts '+T.loud+', silent parts '+T.zero+', highest level '+T.max);S('✓');toast('🧪 Test Mukammal — Ab Log Bhejein')}},3000);
+  };
 })();
 
 /* every tool call is logged here, as the outermost layer */
