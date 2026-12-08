@@ -118,6 +118,9 @@ public class MayraNotifyPlugin extends Plugin {
         o.put("callPerm", callPermOn());
         o.put("battery", batteryFree());
         o.put("on", sp().getBoolean("on", false));
+        o.put("ttsErr", sp().getString("ttsErr", ""));
+        o.put("ttsModel", sp().getString("ttsModel", ""));
+        o.put("voiceLast", sp().getString("voiceLast", ""));
         return o;
     }
 

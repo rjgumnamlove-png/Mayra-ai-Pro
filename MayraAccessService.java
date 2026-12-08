@@ -114,18 +114,6 @@ public class MayraAccessService extends AccessibilityService {
         return x.length() > 80 ? x.substring(0, 80) : x;
     }
 
-    // (2026-12-04) which app is in front — cheap (no tree walk), for Mayra's "where is he now"
-    static String frontPkg() {
-        MayraAccessService s = instance;
-        if (s == null) return null;
-        try {
-            AccessibilityNodeInfo a = s.getRootInActiveWindow();
-            if (a == null) return "";
-            CharSequence p = a.getPackageName();
-            return p == null ? "" : p.toString();
-        } catch (Exception e) { return ""; }
-    }
-
     static JSONArray readScreen() {
         MayraAccessService s = instance;
         if (s == null) return null;
@@ -592,7 +580,7 @@ public class MayraAccessService extends AccessibilityService {
                         android.hardware.HardwareBuffer hb = r.getHardwareBuffer();
                         android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(hb, r.getColorSpace());
                         if (hw == null) { hb.close(); cb.done(null, "no bitmap"); return; }
-                        float scale = 540f / Math.min(hw.getWidth(), hw.getHeight());
+                        float scale = 720f / Math.min(hw.getWidth(), hw.getHeight());   // (2026-12-08) sharper: small chat text stays readable
                         int w = Math.max(2, Math.round(hw.getWidth() * scale)), h = Math.max(2, Math.round(hw.getHeight() * scale));
                         android.graphics.Bitmap sw = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
                         hw.recycle();
@@ -600,7 +588,7 @@ public class MayraAccessService extends AccessibilityService {
                         android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(sw, w, h, true);
                         if (small != sw) sw.recycle();
                         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-                        small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 55, out);
+                        small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 68, out);
                         small.recycle();
                         cb.done(android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP), null);
                     } catch (Throwable e) { cb.done(null, "convert: " + e); }
@@ -979,4 +967,194 @@ public class MayraAccessService extends AccessibilityService {
         } catch (Exception ignored) {}
         return false;
     }
+
+    // ==================== NOTIFICATION EFFECT (2026-12-08) ====================
+    // A light runs around the screen edges when a notification comes. It has its own ON/OFF (prefs "mayra_fx"),
+    // works with Mayra closed and without internet. If the screen is off, it wakes the screen on a black background,
+    // shows the light, and turns the screen off again (only if the phone is still locked).
+    static final String FX_PREFS = "mayra_fx";
+    private static android.view.View fxView;
+    private static android.os.PowerManager.WakeLock fxWl;
+    private static Runnable fxEnd;
+    private static final android.os.Handler FXH = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    // called by MayraNotifyService through reflection (a build without this service still compiles)
+    public static void edgeFx(android.content.Context ctx, String pkg, String label) {
+        try {
+            android.content.SharedPreferences sp = ctx.getSharedPreferences(FX_PREFS, 0);
+            if (!sp.getBoolean("on", false)) return;
+            if ("chat".equals(sp.getString("apps", "all")) && !fxChatPkg(pkg)) return;
+            fxPost(sp, label, false);
+        } catch (Throwable ignored) {}
+    }
+
+    static boolean fxTest(android.content.Context ctx) {
+        return fxPost(ctx.getSharedPreferences(FX_PREFS, 0), "Mayra · Notification Effect", true);
+    }
+
+    static boolean fxChatPkg(String p) {
+        p = p == null ? "" : p.toLowerCase();
+        String[] k = {"whatsapp", "orca", "instagram", "telegram", "snapchat", "messaging", "mms", "sms", "dialer", "telecom",
+                "incallui", "imo", "viber", "signal", "musically", "skype", "messenger", "line", "wechat", "botim"};
+        for (String x : k) if (p.contains(x)) return true;
+        return false;
+    }
+
+    private static boolean fxPost(final android.content.SharedPreferences sp, final String label, final boolean test) {
+        final MayraAccessService s = instance;
+        if (s == null) return false;
+        FXH.post(() -> { try { s.fxShow(sp, label, test); } catch (Throwable ignored) {} });
+        return true;
+    }
+
+    private static int[] fxColors(String csv) {
+        java.util.ArrayList<Integer> l = new java.util.ArrayList<>();
+        for (String c : (csv == null ? "" : csv).split(",")) {
+            try { if (!c.trim().isEmpty()) l.add(android.graphics.Color.parseColor(c.trim())); } catch (Throwable ignored) {}
+            if (l.size() >= 3) break;
+        }
+        if (l.isEmpty()) { l.add(0xFFFF004C); l.add(0xFF00C3FF); l.add(0xFF7C4DFF); }
+        int[] a = new int[l.size()];
+        for (int i = 0; i < a.length; i++) a[i] = l.get(i);
+        return a;
+    }
+
+    private void fxShow(android.content.SharedPreferences sp, String label, boolean test) {
+        android.view.WindowManager wm = (android.view.WindowManager) getSystemService(WINDOW_SERVICE);
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        int dur = Math.max(2, Math.min(10, sp.getInt("dur", 4))) * 1000;
+        boolean screenOn = pm == null || pm.isInteractive();
+        boolean woke = false;
+        if (!screenOn) {
+            if (!sp.getBoolean("wake", true)) return;
+            try {
+                @SuppressWarnings("deprecation")
+                android.os.PowerManager.WakeLock wl = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK
+                        | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "mayra:fx");
+                wl.acquire(dur + 1500L);
+                if (fxWl != null && fxWl.isHeld()) try { fxWl.release(); } catch (Throwable ignored) {}
+                fxWl = wl; woke = true;
+            } catch (Throwable ignored) {}
+        }
+        // a new notification while the light is still on: start it again
+        if (fxEnd != null) FXH.removeCallbacks(fxEnd);
+        if (fxView != null) { try { wm.removeView(fxView); } catch (Throwable ignored) {} fxView = null; }
+
+        float d = getResources().getDisplayMetrics().density;
+        float radius = 30 * d;
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                android.view.RoundedCorner rc = wm.getCurrentWindowMetrics().getWindowInsets().getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT);
+                if (rc != null && rc.getRadius() > 0) radius = rc.getRadius();
+            }
+        } catch (Throwable ignored) {}
+        FxView v = new FxView(this, fxColors(sp.getString("colors", "")), sp.getString("style", "flow"),
+                Math.max(1, Math.min(5, sp.getInt("speed", 3))), Math.max(2, Math.min(10, sp.getInt("width", 4))) * d,
+                radius, dur, !screenOn, sp.getBoolean("pill", true) ? label : null, d);
+        android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
+                android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT,
+                android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                        | android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                android.graphics.PixelFormat.TRANSLUCENT);
+        if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        if (Build.VERSION.SDK_INT >= 30) lp.setFitInsetsTypes(0);
+        try { wm.addView(v, lp); fxView = v; } catch (Throwable e) { return; }
+        final boolean wokeF = woke;
+        fxEnd = () -> {
+            try { if (fxView != null) wm.removeView(fxView); } catch (Throwable ignored) {}
+            fxView = null;
+            if (wokeF) {
+                try { if (fxWl != null && fxWl.isHeld()) fxWl.release(); } catch (Throwable ignored) {}
+                // the screen was off: if nobody unlocked the phone meanwhile, turn it off again
+                try { if (km != null && km.isKeyguardLocked() && Build.VERSION.SDK_INT >= 28) performGlobalAction(8); } catch (Throwable ignored) {}
+            }
+        };
+        FXH.postDelayed(fxEnd, dur);
+    }
+
+    static class FxView extends android.view.View {
+        final int[] cols; final String style; final int speed; final float w, radius, d; final long dur, t0; final boolean dark; final String label;
+        final android.graphics.Paint line = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.Paint glow = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.Paint pill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.Paint txt = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        final android.graphics.RectF r = new android.graphics.RectF();
+        final android.graphics.Matrix m = new android.graphics.Matrix();
+        android.graphics.Shader sh; int shW = 0, shH = 0;
+
+        FxView(android.content.Context c, int[] cols, String style, int speed, float w, float radius, long dur, boolean dark, String label, float d) {
+            super(c);
+            this.cols = cols; this.style = style == null ? "flow" : style; this.speed = speed; this.w = w; this.radius = radius;
+            this.dur = dur; this.dark = dark; this.label = label; this.d = d; this.t0 = android.os.SystemClock.uptimeMillis();
+            line.setStyle(android.graphics.Paint.Style.STROKE); line.setStrokeWidth(w); line.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            glow.setStyle(android.graphics.Paint.Style.STROKE); glow.setStrokeWidth(w * 3.2f);
+            pill.setColor(0xF2FFFFFF);
+            txt.setColor(0xFF1B1B22); txt.setTextSize(13 * d); txt.setTextAlign(android.graphics.Paint.Align.CENTER);
+            txt.setTypeface(android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD));
+        }
+
+        private android.graphics.Shader makeShader(float cx, float cy) {
+            int n = cols.length;
+            if ("chase".equals(style)) {
+                // bright "comets" of each colour with dark gaps between them
+                int k = Math.max(2, n) * 2;
+                int[] cs = new int[k * 3 + 1]; float[] ps = new float[k * 3 + 1];
+                for (int i = 0; i < k; i++) {
+                    int col = cols[i % n];
+                    float a = (float) i / k, b = (float) (i + 1) / k;
+                    cs[i * 3] = col & 0x00FFFFFF; ps[i * 3] = a;
+                    cs[i * 3 + 1] = col; ps[i * 3 + 1] = a + (b - a) * 0.45f;
+                    cs[i * 3 + 2] = col & 0x00FFFFFF; ps[i * 3 + 2] = a + (b - a) * 0.75f;
+                }
+                cs[k * 3] = cs[0]; ps[k * 3] = 1f;
+                return new android.graphics.SweepGradient(cx, cy, cs, ps);
+            }
+            // flow / pulse: the chosen colours blend all the way round (twice), closing the circle
+            int[] cs = new int[n * 2 + 1];
+            for (int i = 0; i < n * 2; i++) cs[i] = cols[i % n];
+            cs[n * 2] = cols[0];
+            if (n == 1) { cs = new int[]{cols[0], blend(cols[0], 0xFFFFFFFF, 0.45f), cols[0], blend(cols[0], 0xFFFFFFFF, 0.45f), cols[0]}; }
+            return new android.graphics.SweepGradient(cx, cy, cs, null);
+        }
+
+        private static int blend(int a, int b, float t) {
+            int ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255, br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+            return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            int W = getWidth(), H = getHeight();
+            if (W == 0 || H == 0) return;
+            long t = android.os.SystemClock.uptimeMillis() - t0;
+            float env = Math.min(1f, t / 300f) * Math.min(1f, Math.max(0f, (dur - t) / 500f));
+            if (dark) c.drawColor(android.graphics.Color.argb((int) (255 * Math.min(1f, t / 200f)), 0, 0, 0));
+            if (sh == null || shW != W || shH != H) { sh = makeShader(W / 2f, H / 2f); shW = W; shH = H; }
+            float deg = (t / 1000f) * (40f + speed * 45f);
+            m.setRotate(deg % 360f, W / 2f, H / 2f); sh.setLocalMatrix(m);
+            float a = env;
+            if ("pulse".equals(style)) a *= 0.35f + 0.65f * (float) (0.5 + 0.5 * Math.sin(t / 1000.0 * Math.PI * (0.8 + speed * 0.35)));
+            line.setShader(sh); glow.setShader(sh);
+            line.setAlpha((int) (255 * a)); glow.setAlpha((int) (90 * a));
+            float in = w / 2f;
+            r.set(in, in, W - in, H - in);
+            float rad = Math.max(0, radius - in);
+            c.drawRoundRect(r, rad, rad, glow);
+            c.drawRoundRect(r, rad, rad, line);
+            if (label != null && !label.isEmpty()) {
+                String s = label.length() > 34 ? label.substring(0, 33) + "…" : label;
+                float tw = txt.measureText(s) + 28 * d, ph = 30 * d, top = 34 * d;
+                float slide = Math.min(1f, t / 350f) * Math.min(1f, Math.max(0f, (dur - t) / 350f));
+                float y = top - (1 - slide) * (ph + top);
+                pill.setAlpha((int) (242 * slide)); txt.setAlpha((int) (255 * slide));
+                r.set(W / 2f - tw / 2, y, W / 2f + tw / 2, y + ph);
+                c.drawRoundRect(r, ph / 2, ph / 2, pill);
+                c.drawText(s, W / 2f, y + ph / 2 - (txt.descent() + txt.ascent()) / 2, txt);
+            }
+            if (t < dur) postInvalidateOnAnimation();
+        }
+    }
 }
+

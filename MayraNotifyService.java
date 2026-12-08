@@ -130,7 +130,27 @@ public class MayraNotifyService extends NotificationListenerService {
                 if (rm != null && rm.getRanking(key, rk) && rk.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT) return;
             }
         } catch (Throwable ignored) {}
+        try { fxFire(pkg, n); } catch (Throwable ignored) {}
         try { JSONObject o = new JSONObject(); o.put("pkg", pkg); MayraNotifyPlugin.ping(o); } catch (Throwable ignored) {}
+    }
+
+    /* (2026-12-08) Notification Effect: its own ON/OFF, independent of Mayra's call & message alerts.
+       The light is drawn by the Accessibility service (reached by reflection so a build without it still compiles). */
+    private static long fxLast = 0;
+    private void fxFire(String pkg, Notification n) throws Exception {
+        SharedPreferences fx = getSharedPreferences("mayra_fx", 0);
+        if (!fx.getBoolean("on", false)) return;
+        long now = System.currentTimeMillis();
+        if (now - fxLast < 1200) return;   // a burst of updates = one light
+        fxLast = now;
+        String label = "";
+        try {
+            CharSequence app = getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0));
+            CharSequence who = n.extras != null ? n.extras.getCharSequence(Notification.EXTRA_TITLE) : null;
+            label = (app == null ? "" : app.toString()) + (who != null && who.length() > 0 ? " · " + who : "");
+        } catch (Throwable ignored) {}
+        Class<?> c = Class.forName(MayraNotifyService.class.getPackage().getName() + ".MayraAccessService");
+        c.getMethod("edgeFx", android.content.Context.class, String.class, String.class).invoke(null, this, pkg, label);
     }
 
     @Override
@@ -375,6 +395,14 @@ public class MayraNotifyService extends NotificationListenerService {
             boolean spoken = false;
             if (!key.isEmpty() && sp.getBoolean("geminiVoice", true)) spoken = geminiSpeak(key, line, sp.getString("voice", "Leda"), sp);
             if (!spoken && sp.getBoolean("geminiVoice", true)) for (String k2 : backupKeys(sp)) { spoken = geminiSpeak(k2, line, sp.getString("voice", "Leda"), sp); if (spoken) break; }
+            // (2026-12-08) Google's per-minute limit for her voice is small: wait a little and try once more before the phone's own voice
+            if (!spoken && sp.getBoolean("geminiVoice", true) && lastCode == 429 && System.currentTimeMillis() - e.t < (e.call ? 12000 : 30000)) {
+                try { Thread.sleep(e.call ? 4000 : 16000); } catch (InterruptedException ignored) {}
+                if (e.call) { synchronized (EVENTS) { if (!EVENTS.containsKey(e.id)) return; } }
+                java.util.List<String> all = new java.util.ArrayList<>(); if (!key.isEmpty()) all.add(key); all.addAll(backupKeys(sp));
+                for (String k3 : all) { spoken = geminiSpeak(k3, line, sp.getString("voice", "Leda"), sp); if (spoken) break; }
+            }
+            sp.edit().putString("voiceLast", (spoken ? "Mayra voice" : "phone voice (last Google answer " + lastCode + ")") + " at " + System.currentTimeMillis()).apply();
             if (!spoken) phoneSpeak(line, lang);
         } catch (Throwable ignored) {}
     }
@@ -442,17 +470,20 @@ public class MayraNotifyService extends NotificationListenerService {
             JSONObject spc = new JSONObject(); JSONObject vc = new JSONObject(); JSONObject pv = new JSONObject();
             pv.put("voiceName", voice == null || voice.isEmpty() ? "Leda" : voice); vc.put("prebuiltVoiceConfig", pv); spc.put("voiceConfig", vc);
             gc.put("speechConfig", spc); body.put("generationConfig", gc);
-            String[] models = {sp.getString("ttsModel", ""), "gemini-2.5-flash-preview-tts", "gemini-2.5-flash-tts", "gemini-flash-tts-latest"};
+            // each voice model has its own free limit, so a "429" on one still lets the next one try (2026-12-08)
+            String[] models = {sp.getString("ttsModel", ""), "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-tts", "gemini-flash-tts-latest"};
+            java.util.HashSet<String> tried = new java.util.HashSet<>(); int worst = 0;
             for (String m : models) {
-                if (m == null || m.isEmpty()) continue;
+                if (m == null || m.isEmpty() || !tried.add(m)) continue;
                 JSONObject res = post("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + key, body, 14000);
-                if (res == null) { sp.edit().putString("ttsErr", m + " -> HTTP " + lastCode + " at " + System.currentTimeMillis()).apply(); if (lastCode == 429) break; continue; }
+                if (res == null) { if (lastCode == 429) worst = 429; sp.edit().putString("ttsErr", m + " -> HTTP " + lastCode + " at " + System.currentTimeMillis()).apply(); if (lastCode == 400 || lastCode == 403) break; continue; }
                 String b64 = firstAudio(res);
                 if (b64 == null) continue;
                 sp.edit().putString("ttsModel", m).apply();
                 byte[] pcm = Base64.decode(b64, Base64.DEFAULT);
                 return playPcm(pcm, 24000);
             }
+            if (worst == 429) lastCode = 429;
         } catch (Throwable ignored) {}
         return false;
     }

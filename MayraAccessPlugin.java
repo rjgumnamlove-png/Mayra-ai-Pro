@@ -81,6 +81,32 @@ public class MayraAccessPlugin extends Plugin {
         call.resolve(o);
     }
 
+    // (2026-12-08) Notification Effect: its own settings, saved where the notification service can read them
+    @PluginMethod
+    public void fxSet(PluginCall call) {
+        android.content.SharedPreferences.Editor e = getContext().getSharedPreferences("mayra_fx", 0).edit();
+        e.putBoolean("on", Boolean.TRUE.equals(call.getBoolean("on", false)));
+        e.putString("style", call.getString("style", "flow"));
+        e.putString("colors", call.getString("colors", ""));
+        e.putInt("speed", call.getInt("speed", 3));
+        e.putInt("dur", call.getInt("dur", 4));
+        e.putInt("width", call.getInt("width", 4));
+        e.putBoolean("wake", !Boolean.FALSE.equals(call.getBoolean("wake", true)));
+        e.putBoolean("pill", !Boolean.FALSE.equals(call.getBoolean("pill", true)));
+        e.putString("apps", call.getString("apps", "all"));
+        e.apply();
+        JSObject o = new JSObject(); o.put("ok", true); o.put("access", MayraAccessService.instance != null);
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void fxTest(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("ok", MayraAccessService.fxTest(getContext()));
+        o.put("access", MayraAccessService.instance != null);
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void uiGlobal(PluginCall call) {
         JSObject o = new JSObject();
@@ -431,9 +457,7 @@ public class MayraAccessPlugin extends Plugin {
             }
             if (r.getState() != AudioRecord.STATE_INITIALIZED) { r.release(); o.put("ok", false); o.put("error", "mic could not start"); call.resolve(o); return; }
             boolean aec = false;
-            // (2026-12-05) raw:true = no echo cancel, so a WhatsApp voice message playing on the speaker can be heard and understood
-            final boolean raw = Boolean.TRUE.equals(call.getBoolean("raw", false));
-            if (!raw) try { if (AcousticEchoCanceler.isAvailable()) { micAec = AcousticEchoCanceler.create(r.getAudioSessionId()); if (micAec != null) { micAec.setEnabled(true); aec = true; } } } catch (Exception ignored) {}
+            try { if (AcousticEchoCanceler.isAvailable()) { micAec = AcousticEchoCanceler.create(r.getAudioSessionId()); if (micAec != null) { micAec.setEnabled(true); aec = true; } } } catch (Exception ignored) {}
             r.startRecording();
             micRec = r; micOn = true; micFrames = 0; micZero = 0;
             micThread = new Thread(new Runnable() { public void run() {
@@ -454,7 +478,7 @@ public class MayraAccessPlugin extends Plugin {
                 }
             }}, "MayraA11yMic");
             micThread.start();
-            o.put("ok", true); o.put("aec", aec); o.put("raw", raw); o.put("source", "VOICE_RECOGNITION");
+            o.put("ok", true); o.put("aec", aec); o.put("source", "VOICE_RECOGNITION");
         } catch (SecurityException se) { o.put("ok", false); o.put("error", "microphone permission"); }
         catch (Exception ex) { o.put("ok", false); o.put("error", String.valueOf(ex.getMessage())); }
         call.resolve(o);
@@ -530,15 +554,6 @@ public class MayraAccessPlugin extends Plugin {
         o.put("sawProfile", MayraAccessService.ttSawProfile);
         o.put("following", MayraAccessService.ttFollowing);
         o.put("sawFollowButton", MayraAccessService.ttSawFollowBtn);
-        call.resolve(o);
-    }
-
-    @PluginMethod
-    public void frontApp(PluginCall call) {
-        String p = MayraAccessService.frontPkg();
-        if (p == null) { call.reject("not enabled"); return; }
-        JSObject o = new JSObject();
-        o.put("app", p);
         call.resolve(o);
     }
 
