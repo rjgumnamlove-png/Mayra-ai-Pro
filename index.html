@@ -414,7 +414,7 @@ async function start(){
   stopping=false;$('start').disabled=true;status('مائیک کی اجازت درکار ہے…');
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:false,autoGainControl:true}});try{stream.getAudioTracks().forEach(t=>{t.onmute=()=>dbg('MIC muted by the system');t.onunmute=()=>dbg('mic unmuted');t.onended=()=>dbg('MIC ended')})}catch(e){}
-    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);try{const ls=ctx.createBiquadFilter(),lm=ctx.createBiquadFilter(),pk=ctx.createBiquadFilter(),hs=ctx.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=210;lm.type='peaking';lm.frequency.value=480;lm.Q.value=1.1;pk.type='peaking';pk.frequency.value=3100;pk.Q.value=1.2;hs.type='highshelf';hs.frequency.value=7200;[ls,lm,pk,hs].forEach(x=>x.gain.value=0);outG.connect(ls);ls.connect(lm);lm.connect(pk);pk.connect(hs);hs.connect(cp);window.__dvN={ls,lm,pk,hs};try{dvApply()}catch(e){}}catch(e){outG.connect(cp)}try{cp.threshold.value=-26;cp.knee.value=12;cp.ratio.value=3.2;cp.attack.value=0.004;cp.release.value=0.25}catch(e){}const mk=ctx.createGain();mk.gain.value=2.0;const lim=ctx.createDynamicsCompressor();try{lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.1}catch(e){}cp.connect(mk);mk.connect(lim);lim.connect(ctx.destination);
+    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);try{const ls=ctx.createBiquadFilter(),lm=ctx.createBiquadFilter(),pk=ctx.createBiquadFilter(),hs=ctx.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=210;lm.type='peaking';lm.frequency.value=480;lm.Q.value=1.1;pk.type='peaking';pk.frequency.value=3100;pk.Q.value=1.2;hs.type='highshelf';hs.frequency.value=7200;[ls,lm,pk,hs].forEach(x=>x.gain.value=0);outG.connect(ls);ls.connect(lm);lm.connect(pk);pk.connect(hs);hs.connect(cp);window.__dvN={ls,lm,pk,hs};try{dvApply()}catch(e){}}catch(e){outG.connect(cp)}/* (2026-12-08) back to the original settings: the extra loudness lifted her quiet in-breaths into gasps */const mk=ctx.createGain();mk.gain.value=1.0;const lim=ctx.createDynamicsCompressor();try{lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.1}catch(e){}cp.connect(mk);mk.connect(lim);lim.connect(ctx.destination);
     status('Gemini سے جڑ رہا ہے…');
     const w=ws=new WebSocket(URL_+encodeURIComponent(key));
     w.addEventListener('open',function(){if(w===ws)status('Gemini سے کنکشن ہو گیا، سیٹ اپ ہو رہا ہے…')});
@@ -9445,7 +9445,7 @@ try{localStorage.setItem('mayra_deepvoice','0')}catch(e){}
 dvOn=function(){return false};
 try{const c=$('dvOn');if(c){const l=c.closest('label');const n=l&&l.nextElementSibling;if(n&&n.classList.contains('small'))n.remove();if(l)l.remove()}}catch(e){}
 function dvSweet(){try{let N=window.__dvN;if(N&&!N.dummy){window.__dvReal=N;const z={gain:{setTargetAtTime:function(){}},dummy:true};window.__dvN={ls:z,lm:z,pk:z,hs:z,dummy:true}}N=window.__dvReal;if(!N)return;const on=!(typeof VNT!=='undefined'&&VNT.active);const t=ctx?ctx.currentTime:0;
-  N.ls.gain.setTargetAtTime(on?1:0,t,0.05);N.lm.gain.setTargetAtTime(on?-1.5:0,t,0.05);N.pk.gain.setTargetAtTime(on?-1:0,t,0.05);N.hs.gain.setTargetAtTime(on?-1.5:0,t,0.05)}catch(e){}}
+  N.ls.gain.setTargetAtTime(0,t,0.05);N.lm.gain.setTargetAtTime(0,t,0.05);N.pk.gain.setTargetAtTime(0,t,0.05);N.hs.gain.setTargetAtTime(0,t,0.05)}catch(e){}}
 setInterval(dvSweet,1000);
 const _sxB=sysExtra;
 sysExtra=function(){return _sxB.apply(this,arguments)+'\nVOICE: a sweet, clear, warm voice at a natural pace; no breathing sounds, sighs or breathy effects.'
@@ -9932,7 +9932,7 @@ tool=async function(n,a){a=a||{};
 (function(){try{
   const st=document.createElement('style');st.textContent=
    'html.scrl *,html.scrl *::before,html.scrl *::after{animation-play-state:paused!important}'+
-   '#side .vnPay,#side .vnAcc,#side .vnBn,#side .vnEp,#side .vnJc,#side #saveBtn,#side #upBox,#side #accBtn,#side #pwBtn,#side .modes button.mpx,#pg .pg-c,.dvR .dvCard,.dvR .dvRole,.dvR .dvWA,.dvR .avw,#freeCard,#nfxTest,.abLang{contain:paint}'+
+   
    '.rgbOff{animation-play-state:paused!important}';
   document.head.appendChild(st);
   let t=0;const root=document.documentElement;
@@ -9948,7 +9948,7 @@ tool=async function(n,a){a=a||{};
    also lifting her quiet in-breaths, so they sounded like gasps. Now each piece of her voice is checked in 20 ms steps:
    quiet, noise-like parts (a breath, not a word) are made much softer before they are played; words are not touched.
    The compressor lifts quiet sounds a little less, and she is told not to make audible in-breaths. ==== */
-const BRF={on:true};
+const BRF={on:false};   /* off (2026-12-08 evening): it made her voice break up */
 const _playBRF=play;
 play=function(u){try{if(BRF.on&&u&&u.byteLength>960&&!(typeof VNT!=='undefined'&&VNT.active)){
     const n=u.byteLength>>1,dv=new DataView(u.buffer,u.byteOffset,n*2),F=480;   // 20 ms at 24 kHz
@@ -9961,6 +9961,11 @@ play=function(u){try{if(BRF.on&&u&&u.byteLength>960&&!(typeof VNT!=='undefined'&
 // the compressor lifts quiet sounds a little less (breaths were lifted to the level of words)
 const _sxBRF=sysExtra;
 sysExtra=function(){return _sxBRF.apply(this,arguments)+'\nBREATHING: never take a loud or audible in-breath before speaking or between sentences; no gasps and no panting. Just speak naturally and smoothly.'};
+
+/* ==== EDGEFIX (2026-12-08): with "RGB edge light" ON the screen flashed black. Its second layer was a full-screen copy
+   with a 22 px blur, redrawn and turned every frame — too heavy for this phone's GPU next to the new lights. That
+   blurred layer is gone; the sharp edge light stays (with a light glow of its own), so the look is almost the same. ==== */
+(function(){try{const st=document.createElement('style');st.textContent='#edgeB{display:none!important}#edgeA .ring .l0{will-change:transform}#edgeA{will-change:opacity}';document.head.appendChild(st)}catch(e){}})();
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
