@@ -9857,6 +9857,71 @@ const MODE_LBL={"gf": ["💞", "Girlfriend"], "fr": ["🤝", "Friend"], "te": ["
     b.classList.add('mpx');b.setAttribute('aria-label',l[1]);b.setAttribute('data-noi18n','');
     b.innerHTML='<img alt="" src="'+MODE_PIX[m]+'"><span class="lb'+(l[1].length>9?' lng':'')+'"><i>'+l[0]+'</i>'+l[1]+'</span>'});
 }catch(e){try{dbg('mode pictures: '+e)}catch(x){}}})();
+/* ==== AIPHOTO (2026-12-08): "ChatGPT / Gemini se meri aisi photo banwao, download karo, mere WhatsApp status par laga do".
+   Mayra writes the prompt herself, opens the ChatGPT or Gemini app, types and sends it, waits for the picture and taps
+   Download / Save, then (if he wants) opens WhatsApp Status with the newest photo. The last Send on Status only after
+   he says yes. Works through Accessibility; app screens change, so she reads the screen and adapts. ==== */
+const AIP={pk:{chatgpt:'com.openai.chatgpt',gemini:'com.google.android.apps.bard'},last:'',sentAt:0};
+function aipLab(x){return String(x.desc||x.text||'').trim()}
+async function aipFindSave(MA){const m=await getMap(MA);const it=m.items||[];
+  const btn=it.find(x=>/^(download|download image|save|save image|save to (gallery|photos|device)|ڈاؤن لوڈ|محفوظ کریں)$/i.test(aipLab(x)));
+  const img=it.find(x=>/generated image|^image$|^picture$|image \d|تصویر/i.test(aipLab(x))&&x.y>10&&x.y<90);
+  return{m,btn,img}}
+try{TOOLS[0].functionDeclarations.push({name:'ai_photo',description:'Make a picture with the ChatGPT or Gemini APP on his phone and save it, or put the newest photo on his WhatsApp Status. action=make: write a detailed English image prompt yourself from what he wants (subject, style, light, colours, mood, format like portrait 9:16 for status) and pass it with app (chatgpt or gemini). action=save: wait for the picture and tap Download/Save. action=status: open WhatsApp Status with the newest photo (caption optional). ALWAYS ask him before the final Send on Status, and send only after he says yes (confirmed=true).',parameters:{type:'OBJECT',properties:{action:{type:'STRING',enum:['make','save','status']},app:{type:'STRING',enum:['chatgpt','gemini']},prompt:{type:'STRING'},caption:{type:'STRING'},confirmed:{type:'BOOLEAN'}},required:['action']}})}catch(e){}
+const _toolAIP=tool;
+tool=async function(n,a){if(n!=='ai_photo')return _toolAIP.apply(this,arguments);a=a||{};
+  const MA=await maOk();if(!MA)return{error:'Accessibility is off',message:'Tell him to turn on Accessibility for Mayra first.'};
+  const act=String(a.action||'make');
+  if(act==='make'){const app=String(a.app||'chatgpt').toLowerCase().indexOf('gem')>=0?'gemini':'chatgpt';const pr=String(a.prompt||'').trim();
+    if(pr.length<8)return{error:'no prompt',message:'Write a detailed English prompt first, then call again.'};
+    let ok=false;try{const r=await MA.openApp({pkg:AIP.pk[app]});ok=!!(r&&r.ok)}catch(e){}
+    if(!ok)return{error:app+' app is not on this phone',message:'Tell him the '+(app==='gemini'?'Gemini':'ChatGPT')+' app is not installed (or not signed in); offer the other app, or to make it yourself with generate_image.'};
+    try{SCR.lastUi=Date.now()}catch(e){}await zz(3000);
+    let m=await getMap(MA);
+    if(!(m.items||[]).some(x=>x.editable)){for(const L of ['New chat','Message','Ask ChatGPT','Ask Gemini','Enter a prompt here','Type a message']){let c=null;try{c=await tool('ui_click',{label:L})}catch(e){}if(c&&!c.error)break}await zz(900)}
+    const text=(app==='chatgpt'?'Create an image: ':'Generate an image: ')+pr;
+    let t=null;const box=(await getMap(MA)).items.find(x=>x.editable);if(box){try{await MA.nodeAct({id:'',text:box.text||'',desc:box.desc||'',long:false})}catch(e){}await zz(500)}
+    try{t=await tool('ui_type',{text})}catch(e){}if(!t||t.error){try{t=await tool('type_here',{text,mode:'replace'})}catch(e){}}
+    if(!t||t.error)return{error:'could not find the message box in '+app,screen:(await getMap(MA)).app,message:'ui_read, tap the message box yourself (ui_click on it), ui_type the prompt, ui_send; then ai_photo save.'};
+    await zz(500);let s=null;try{s=await tool('ui_send',{})}catch(e){}
+    AIP.last=app;AIP.sentAt=Date.now();dbg('ai photo: prompt sent to '+app);
+    return{status:'prompt sent to '+app,prompt:pr,next:'Tell him in one line the picture is being made (it can take 20–60 seconds), then call ai_photo action=save.',send:s&&(s.status||s.error)}}
+  if(act==='save'){const t0=Date.now();let tried=false;
+    while(Date.now()-t0<70000){const f=await aipFindSave(MA);
+      if(f.btn){try{await MA.nodeAct({id:'',text:f.btn.text||'',desc:f.btn.desc||'',long:false})}catch(e){}await zz(1500);
+        const g=await getMap(MA);const err=(g.items||[]).some(x=>/couldn.t|failed|error|limit|try again/i.test(aipLab(x)));
+        dbg('ai photo: tapped "'+aipLab(f.btn)+'"');
+        return{status:'tapped '+aipLab(f.btn),note:err?'The app shows an error or a limit on screen — ui_read and tell him honestly.':'The picture should now be in his gallery (Downloads / Pictures). Tell him, and ask if he wants it on his WhatsApp Status.'}}
+      if(f.img&&!tried){tried=true;try{await MA.nodeAct({id:'',text:f.img.text||'',desc:f.img.desc||'',long:true})}catch(e){}await zz(1200);continue}
+      if(/limit|upgrade|try again later|too many/i.test((f.m.items||[]).map(aipLab).join(' ')))return{error:'the app says a limit was reached',message:'Tell him honestly that '+(AIP.last||'the app')+' says its free picture limit is used up for now; offer the other app or later.'};
+      await zz(3500)}
+    return{status:'not saved yet',message:'The picture may still be coming or the Save button looks different: ui_read, look at the screen, tap the picture, then Download / Save (or ui_long_press on it and choose Save). Tell him what you see.'}}
+  if(act==='status'){let pkg='com.whatsapp';try{if(window.__waPkg)pkg=String(window.__waPkg).split(',')[0]}catch(e){}
+    let ok=false;try{const r=await MA.openApp({pkg});ok=!!(r&&r.ok)}catch(e){}if(!ok){try{const r=await MA.openApp({pkg:'com.whatsapp,com.whatsapp.w4b'});ok=!!(r&&r.ok)}catch(e){}}
+    if(!ok)return{error:'WhatsApp did not open'};try{SCR.lastUi=Date.now()}catch(e){}await zz(2200);AIP.statusAt=Date.now();
+    for(const L of ['Updates','Status','اپ ڈیٹس']){let c=null;try{c=await tool('ui_click',{label:L,where:'bottom'})}catch(e){}if(c&&!c.error)break}
+    await zz(1200);
+    for(const L of ['Add status','My status','Camera','اسٹیٹس شامل کریں']){let c=null;try{c=await tool('ui_click',{label:L})}catch(e){}if(c&&!c.error)break}
+    await zz(1800);
+    return{status:'WhatsApp status screen opened',next:'ui_read / look at the screen: tap the newest photo (the first one in the gallery row or "Gallery" → first photo). Then, if he gave a caption, tap "Add a caption" and ui_type it. STOP before Send: ask him "Status par laga doon?" and press Send (ui_send or ui_click "Send") only after he says yes.',caption:a.caption||''}}
+  return{error:'unknown action'}};
+try{Object.assign(SK_GUIDE,{
+ chatgpt:{make_image:'ai_photo make (app chatgpt, your detailed English prompt), then ai_photo save. If save fails: ui_read, tap the picture, then the Download / Save icon.'},
+ gemini:{make_image:'ai_photo make (app gemini, your detailed English prompt), then ai_photo save. If save fails: ui_read, tap the picture, then Download (the arrow icon) or Save.'}});
+ if(SK_GUIDE.whatsapp)SK_GUIDE.whatsapp.post_status='ai_photo status, tap the newest photo, add the caption, ask him, then Send only after yes.';}catch(e){}
+const _sxAIP=sysExtra;
+sysExtra=function(){return _sxAIP.apply(this,arguments)+'\nPICTURES VIA CHATGPT / GEMINI: when he asks for a picture "ChatGPT / Gemini se", or to download it or put it on his WhatsApp Status: write a rich English prompt yourself from his wish, use ai_photo make, tell him briefly it is being made, then ai_photo save; then offer Status and use ai_photo status. Never post a Status without his clear yes. If he does not name an app, use ChatGPT if installed, else Gemini.'};
+
+
+// Status: the last Send only after his yes (his own words in the last 40 s)
+const _toolAIPG=tool;
+tool=async function(n,a){a=a||{};
+  if(AIP.statusAt&&Date.now()-AIP.statusAt<240000&&(n==='ui_send'||(n==='ui_click'&&/^(send|bhejo|بھیجیں)$/i.test(String(a.label||a.text||'').trim())))){
+    const said=(typeof LU!=='undefined'?LU.t.filter(z=>Date.now()-z.at<40000).map(z=>z.x).join(' '):'');
+    if(!/\b(haan|han|ha|ji|jee|yes|ok|okay|theek|thik|laga do|kar do|bhej do|post)\b|ہاں|جی|ٹھیک|لگا دو|کر دو|بھیج دو|हाँ|हां|জি|হ্যাঁ/i.test(said))
+      return{error:'not confirmed',message:'This puts the photo on his WhatsApp Status for everyone. Ask him first ("Status par laga doon?") and send only after he says yes.'};
+    AIP.statusAt=0}
+  return _toolAIPG.apply(this,arguments)};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
