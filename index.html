@@ -126,7 +126,7 @@ body.drm #edgeA .ring .l0,body.drm #edgeB .ring .l0{background:conic-gradient(#0
 <label><input type="checkbox" id="spk">Speaker mode: pause the mic while Mayra speaks (stops echo)</label></details>
 <details><summary>🔑 Gemini API</summary>
 <div id="acctLine" class="acctLine"><span id="acctBadge">…</span></div>
-<label>API Key</label><input id="key" type="password" placeholder="Paste your API key here" autocomplete="off" dir="ltr"><details id="qkDet" style="margin:6px 0 8px"><summary style="font-size:13px">🔑 Backup Keys · Doosri Keys <span id="qkBadge" style="font-size:11px;opacity:.8"></span></summary><div class="small" style="font-size:12px;opacity:.8;margin:4px 0 6px" dir="ltr">Aaj Ki Free Limit Poori Ho Jaye To Mayra Khud Agli Key Par Chali Jati Hai. Har Key Doosre Google Account Se Banayein — Aik Hi Account Ki Do Keys Ki Limit Aik Hi Hoti Hai.</div><input id="key2" type="password" placeholder="Backup Key 2 (Doosra Google Account)" autocomplete="off" dir="ltr" style="margin-bottom:6px"><input id="key3" type="password" placeholder="Backup Key 3 (Doosra Google Account)" autocomplete="off" dir="ltr"><div id="qkState" class="small" style="font-size:12px;margin-top:6px;opacity:.85" dir="ltr"></div></details>
+<label>API Key</label><input id="key" type="password" placeholder="Paste your API key here" autocomplete="off" dir="ltr"><details id="qkDet" style="margin:6px 0 8px"><summary style="font-size:13px">🔑 Backup Keys · Doosri Keys <span id="qkBadge" style="font-size:11px;opacity:.8"></span></summary><div class="small" style="font-size:12px;opacity:.8;margin:4px 0 6px" dir="ltr">Aaj Ki Free Limit Poori Ho Jaye To Mayra Khud Agli Key Par Chali Jati Hai. Har Key Doosre Google Account Se Banayein — Aik Hi Account Ki Do Keys Ki Limit Aik Hi Hoti Hai.</div><input id="key2" type="password" placeholder="Backup Key 2 (Doosra Google Account)" autocomplete="off" dir="ltr" style="margin-bottom:6px"><input id="key3" type="password" placeholder="Backup Key 3 (Doosra Google Account)" autocomplete="off" dir="ltr" style="margin-bottom:6px"><input id="key4" type="password" placeholder="Backup Key 4 (Doosra Google Account)" autocomplete="off" dir="ltr" style="margin-bottom:6px"><input id="key5" type="password" placeholder="Backup Key 5 (Doosra Google Account)" autocomplete="off" dir="ltr"><div id="qkState" class="small" style="font-size:12px;margin-top:6px;opacity:.85" dir="ltr"></div></details>
 <div id="upBox" style="display:none"><div class="upHead"><span class="gold">💎 Premium</span><small dir="rtl">لائسنس key ڈالیں</small></div><input id="upKey" placeholder="MAYRA-XXXX-XXXX-XXXX" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="btn" id="upBtn" type="button">🔓 Activate · ایکٹیو کریں</button><p class="small" id="upMsg" dir="rtl">ایکٹیو ہوتے ہی اشتہار اور وقت کی حد ختم۔<br><span dir="ltr">No ads, no time limit.</span></p></div>
 <label>Live Model</label><select id="modelSel"><option value="gemini-3.1-flash-live-preview">gemini-3.1-flash-live-preview</option><option value="gemini-3.8-live">gemini-3.8-live (new, paid per minute)</option><option value="gemini-2.5-flash-native-audio-preview-12-2025">gemini-2.5-flash-native-audio-preview-12-2025</option><option value="custom">Other (type the name)…</option></select><input id="model" placeholder="Model name" dir="ltr" style="display:none;margin-top:8px">
 <label>Image model (for picture creation)</label><input id="imgModel" value="gemini-2.5-flash-image" dir="ltr">
@@ -172,7 +172,7 @@ body.drm #edgeA .ring .l0,body.drm #edgeB .ring .l0{background:conic-gradient(#0
 </details>
 <details id="wkDet" class="ntDet ovDet"><summary>👂 Mayra Wake Up <span id="wkBadge" class="ntBadge">OFF</span></summary>
 <div class="ntAsst" id="wkBox"><label class="ovSw"><span class="ovSwTxt"><i class="myAv" aria-hidden="true"></i>Wake Mayra with my voice</span><input type="checkbox" id="wkOn"><span class="ovKnob" aria-hidden="true"></span><b class="ovOnOff" id="wkOnOff" data-noi18n>OFF</b></label>
-<p class="small" id="wkStatus">Off.</p>
+<p class="small" id="wkStatus">Off.</p><div class="small" style="margin:6px 0 2px;font-size:13px" dir="ltr"><b>Jagne Ke Baad · After Waking:</b><label style="display:block;margin:4px 0"><input type="radio" name="wkMode" id="wkModeBg" value="bg"> 🎧 Peeche Hi Rahe (Background) — Jo App Khuli Hai Wahi Rahe, Mayra Sirf Awaz Mein Jawab De</label><label style="display:block;margin:4px 0"><input type="radio" name="wkMode" id="wkModeFg" value="fg"> 📱 Home Page Par Aaye — Mayra Ki Screen Samne Khul Jaye</label></div>
 </div>
 <p class="small ntHow">Say “Mayra Wake Up” (or “Hey Mayra Wake Up”) on its own, with a short pause — even when the app is closed — (she does not wake inside a longer sentence, while a video or song plays, or while another app uses the mic: voice notes, voice typing, calls) and Mayra opens and answers. A small “Mayra listening” notice stays in the notification bar while it is on. It listens on the phone itself (nothing is sent anywhere until she opens), pauses during a talk, and stops by itself when the battery is below 15%. · ایپ بند ہو تب بھی “مائرہ ویک اپ” کہیں، وہ کھل کر جواب دے گی۔</p>
 </details>
@@ -1582,7 +1582,7 @@ function greetNow(){
   if(!$('greet').checked||greeted)return;
   greeted=true;checkIns=0;
   const hr=new Date().getHours();
-  const part=hr<5?'رات کا آخری حصہ':hr<12?'صبح':hr<17?'دوپہر':hr<20?'شام':'رات';
+  const part=hr<5?'رات کا آخری حصہ':hr<10?'صبح':hr<12?'دن (صبح گزر چکی)':hr<16?'دوپہر':hr<19?'شام':'رات';
   const prev=greetHistory().slice(-6).map(function(g){return '«'+g+'»'}).join(' ');
   const mctx=memRecap();
   greetPending=true;
@@ -2464,12 +2464,12 @@ greetNow=function(){
   if(!$('greet').checked||greeted)return;
   greeted=true;checkIns=0;
   const hr=new Date().getHours();
-  const part=hr<5?'رات کا آخری حصہ':hr<12?'صبح':hr<17?'دوپہر':hr<20?'شام':'رات';
+  const part=hr<5?'رات کا آخری حصہ':hr<10?'صبح':hr<12?'دن (صبح گزر چکی)':hr<16?'دوپہر':hr<19?'شام':'رات';
   const prev=greetHistory().slice(-8).map(function(g){return '«'+g+'»'}).join(' ');
   const since=lastCallEnd?Math.round((Date.now()-lastCallEnd)/1000):99999;
   const quick=since<120;                     // came back within 2 minutes: no full salam again
   const mctx=quick?'':memRecap();
-  const styles=['ایک چھوٹی سی شرارت یا مذاق سے','کسی تازہ احساس سے','دن کے وقت سے جڑی کسی بات سے','ایک دلچسپ سوال سے','بغیر سوال کے، بس گرمجوشی سے','ایک ہلکی سی چھیڑ سے'];
+  const styles=['ایک چھوٹی سی شرارت یا مذاق سے','حال پوچھ کر','آج کے کام یا پلان کا پوچھ کر','بغیر سوال کے، بس گرمجوشی سے','ایک ہلکی سی چھیڑ سے','سیدھا یہ پوچھ کر کہ کیا کرنا ہے'];
   const how=styles[Math.floor(Math.random()*styles.length)];
   greetPending=true;
   send({realtimeInput:{text:'[App note: a call has just started. '+(quick?('The user ended the last call only '+(since<60?since+' seconds':Math.round(since/60)+' minutes')+' ago and came back. Do NOT give a full welcome again and do not repeat the earlier topic; react to them coming back so soon with one short, sweet and cute line in your own fresh words, in the style of your current mode: happy surprise, a little giggle, a playful tease or a warm "I was waiting" feeling (for ideas only, never copy: اتنی جلدی واپس؟ / لگتا ہے میری یاد آ گئی / ارے، ابھی تو گئے تھے). Each time a different idea and different words from the earlier lines. One sentence, no question needed.'):('Greet the user with a NEW, natural line in Urdu that begins with a salam (for example السلام علیکم, or a warm hello that fits your mode), written fresh from the current situation (time of day: '+part+'), then continue '+how+'.'+(mctx?' You may gently follow up on this earlier point only if it fits naturally (ordinary matters only; never health, pain, family conflicts or secrets unless the user brings them up): '+mctx+'.':'')))+' Every greeting must be different in words, structure and mood from these earlier ones: '+(prev||'none')+'. Never use a stock or memorised line. One or two short sentences, at most one question. Do not mention this note.]'}});
@@ -3508,7 +3508,7 @@ tool=async function(n,a){
   return r};
 
 // 4) quick return: a fresh angle every time, never "you can't live without me"
-const QUICK_ANGLES=['continue where you left off in one light line (e.g. ask if the last thing worked)','just say you are ready and listening, in a fresh playful way','a tiny joke about the app being opened and closed so fast','a short time-of-day remark (morning, evening, night) with warmth','ask in one line what they want to do now','a light playful formal greeting, like a receptionist welcoming them back','a quick compliment about their energy or work today','a cheerful "ready for the next task?" style line'];
+const QUICK_ANGLES=['continue where you left off in one light line (e.g. ask if the last thing worked)','just say you are ready and listening, in a fresh playful way','a tiny joke about the app being opened and closed so fast','a plain, short line that you are here and ready','ask in one line what they want to do now','a light playful formal greeting, like a receptionist welcoming them back','a quick compliment about their energy or work today','a cheerful "ready for the next task?" style line'];
 let qTurn=0;
 const _gnQ=greetNow;
 greetNow=function(){
@@ -3556,11 +3556,11 @@ stopVideo=function(){if(SCR.snapOn&&!SCR.starting){SCR.snapOn=false;try{$('bScr'
 setInterval(async function(){
   if(!SCR.snapOn||SCR.snapBusy||!live||!ws||ws.readyState!==1)return;
   const now=Date.now(),watching=now<SCR.watchUntil,busy=watching||now-lastVoice<20000||now-SCR.lastUi<25000||now-SCR.lastAsk<25000;
-  if(!SCR.force&&now-SCR.lastSnap<(watching?1000:busy?1500:5000))return;
+  if(!SCR.force&&now-SCR.lastSnap<(watching?700:busy?800:2000))return;   /* (2026-12-08) as live as Android allows */
   SCR.snapBusy=true;SCR.lastSnap=now;
   try{const r=await snapOnce();
     if(r.ok&&r.data){SCR.snapFails=0;SCR.lastFrameAt=Date.now();if(r.data!==lastImg||SCR.force){lastImg=r.data;SCR.force=false;sendLastFrame()}}
-    else if(++SCR.snapFails>=5){dbg('accessibility screenshots failing ('+(r.error||'')+'), switching to screen capture');SCR.snapOn=false;SCR.snapFails=0;try{await _shareC(true,'tool')}catch(e){}}}
+    else if(!/interval|too (soon|short|fast)|frequen|rate|screenshot error 3\b/i.test(String(r.error||''))&&++SCR.snapFails>=5){dbg('accessibility screenshots failing ('+(r.error||'')+'), switching to screen capture');SCR.snapOn=false;SCR.snapFails=0;try{await _shareC(true,'tool')}catch(e){}}}
   finally{SCR.snapBusy=false}},300);
 // reconnects keep the screen on in screenshot mode too
 try{const _cl=cleanup;cleanup=function(){const keep=SCR.snapOn&&!stopping;const r=_cl.apply(this,arguments);if(keep){SCR.snapOn=true;try{$('bScr').classList.add('on')}catch(e){}}return r}}catch(e){}
@@ -5923,7 +5923,7 @@ function ntP(){try{return plug('MayraNotify')}catch(e){return null}}
 function ntCfg(){let c={};try{c=JSON.parse(localStorage.getItem(NT.K)||'{}')}catch(e){}return c}
 function ntLang(){try{const k=spkLang();if(k)return k}catch(e){}try{if(window.__i18nLang)return window.__i18nLang}catch(e){}try{const v=$('lang').value;if(v==='English')return 'en'}catch(e){}return 'ur'}
 async function ntSync(){const P=ntP();if(!P)return null;const c=ntCfg();
-  try{return await P.config({on:!!c.on,msgs:c.msgs!==false,nightQuiet:c.night!==false,geminiVoice:true,key:gemKey(),key2:(function(){try{return localStorage.getItem('mayra_key2')||''}catch(e){return ''}})(),key3:(function(){try{return localStorage.getItem('mayra_key3')||''}catch(e){return ''}})(),voice:($('voice')&&$('voice').value)||'Leda',lang:ntLang(),uname:($('uname')&&$('uname').value)||''})}catch(e){return null}}
+  try{return await P.config({on:!!c.on,msgs:c.msgs!==false,nightQuiet:c.night!==false,geminiVoice:true,key:gemKey(),key2:(function(){try{return localStorage.getItem('mayra_key2')||''}catch(e){return ''}})(),key3:(function(){try{return localStorage.getItem('mayra_key3')||''}catch(e){return ''}})(),key4:(function(){try{return localStorage.getItem('mayra_key4')||''}catch(e){return ''}})(),key5:(function(){try{return localStorage.getItem('mayra_key5')||''}catch(e){return ''}})(),voice:($('voice')&&$('voice').value)||'Leda',lang:ntLang(),uname:($('uname')&&$('uname').value)||''})}catch(e){return null}}
 async function ntPaint(st){const P=ntP();if(!st&&P){try{st=await P.status()}catch(e){}}const c=ntCfg();
   try{$('ntOn').checked=!!c.on;$('ntMsgs').checked=c.msgs!==false;$('ntNight').checked=c.night!==false;$('ntAsst').checked=!!c.asst&&vnUnlocked();try{$('ntAsstBox').classList.toggle('locked',!vnUnlocked())}catch(e){}if(document.activeElement!==$('ntNote'))$('ntNote').value=c.note||'';
     const bd=$('ntBadge');bd.textContent=c.on?'ON':'OFF';bd.classList.toggle('on',!!c.on);
@@ -5953,7 +5953,7 @@ function ntSave(){const c={on:$('ntOn').checked,msgs:$('ntMsgs').checked,night:$
     if(!(live&&ws&&ws.readyState===1))return;
     const who=ev.who||'an unknown number',app=ev.app==='phone'?'a normal phone (SIM)':ev.app;
     const what=ev.kind==='call'?('An incoming '+app+' call from "'+who+'"'+(ev.repeat>1?(' — the '+ev.repeat+'th time in a few minutes'):'')+'.'+(ev.canAnswer?' You can answer or decline it with phone_alert. If he then says or types "call attend karo / utha lo" in any words, he means THIS call: do it at once, do not ask which call.':''))
-      :('A new '+app+' message from "'+who+'"'+(ev.group?(' in the group "'+ev.group+'"'):'')+': "'+String(ev.text||'').slice(0,300)+'".'+(ev.canReply?' You can reply with phone_alert.':''));
+      :(/liked your status|reacted .{0,20}to your status|to your status|نے آپ کا (اسٹیٹس|سٹیٹس)|آپ کے (اسٹیٹس|سٹیٹس)/i.test(String(ev.text||''))?('"'+who+'" liked (reacted to) his WhatsApp status. This is NOT a message: tell him just that, like "'+who+' ne aapka WhatsApp status like kiya hai".'):('A new '+app+' message from "'+who+'"'+(ev.group?(' in the group "'+ev.group+'"'):'')+': "'+String(ev.text||'').slice(0,300)+'".'+(ev.canReply?' You can reply with phone_alert.':'')));
     const asstOn=!!ntCfg().asst,act=asstOn&&NT.asst&&NT.asst[String(who).toLowerCase()]&&Date.now()-NT.asst[String(who).toLowerCase()]<40*60000;
     if(act){try{send({realtimeInput:{text:'(PHONE ALERT — you are already answering '+who+' for him as his AI assistant) '+what+' Tell him in one short line what '+who+' said, then reply to '+who+' yourself with assistant_reply: truthful, only what he told you or what is clearly fine to say; never invent facts, plans, money or personal details; if you do not know, say you will ask him and ask him now.'}})}catch(e){}return}
     try{send({realtimeInput:{text:'(PHONE ALERT — from his phone, not words he said) '+what+' Tell him right now, briefly, in your own fresh words and your current mood'+(ev.kind==='call'?', and ask if he wants to pick it up':', the gist of the message')+'. Then wait for what he says.'}})}catch(e){}})}catch(e){}},1600);
@@ -6736,7 +6736,7 @@ setInterval(async function(){
   EYES.busy=true;
   try{const d=await eyesLook();if(d){
     if(EYES.cur&&d.sig!==EYES.cur.sig&&Date.now()-EYES.ownAt>3500){EYES.moved={from:EYES.cur.where,to:d.where,at:Date.now()};dbg('eyes: he moved the screen: '+EYES.cur.where+' → '+d.where)}
-    EYES.cur=d}}catch(e){}EYES.busy=false},2000);
+    EYES.cur=d}}catch(e){}EYES.busy=false},800);   /* (2026-12-08) checked more often: she knows at once where the phone is */
 const UI_ACT=/^(ui_|tap|type_here|smart_fill|whatsapp_chat|scroll|swipe|press|open_video|go_back|screen_map)/;
 const NEEDS_BOX=/^(type_here|ui_type|ui_fill|tap_and_type|ui_send|smart_fill)$/;
 const _toolEYES=tool;
@@ -7808,7 +7808,7 @@ function appLangName(){try{const k=(typeof spkLang==='function')?spkLang():'';if
   const v=$('lang').value;const M={'English':'English','پشتو':'Pashto (پښتو)','بلوچی':'Balochi','سندھی':'Sindhi (سنڌي)','سرائیکی':'Saraiki','پنجابی':'Punjabi (as spoken in Pakistan)','Hinglish':'Hinglish (everyday Hindi mixed with English words, the way young people in Indian cities talk)','Dari (دری)':'Dari (دری, the Persian spoken in Afghanistan)','Bangla — Bangladesh (বাংলা)':'Bangla as spoken in Bangladesh (বাংলা)'};
   if(M[v])return M[v];if(NEWLANGS.indexOf(v)>=0)return v;return ''}catch(e){return ''}}
 const NEWLANGS=['Hinglish','Persian (فارسی)','Dari (دری)','Bangla — Bangladesh (বাংলা)','Tamil (தமிழ்)','Telugu (తెలుగు)','Marathi (मराठी)','Gujarati (ગુજરાતી)','Kannada (ಕನ್ನಡ)','Malayalam (മലയാളം)','Odia (ଓଡ଼ିଆ)','Assamese (অসমীয়া)'];
-try{QUICK_ANGLES.splice(0,QUICK_ANGLES.length,'ask in one light line how his day is going','just say you are here and ready, warmly, in fresh words','a short time-of-day remark (morning, evening, night) with warmth','ask in one line what he wants to do now','a quick sweet compliment','a small happy line about something from earlier in this talk, if it fits','a cheerful "what shall we do next?" style line')}catch(e){}
+try{QUICK_ANGLES.splice(0,QUICK_ANGLES.length,'ask in one light line how his day is going','just say you are here and ready, warmly, in fresh words','a plain, short line that you are here and ready','ask in one line what he wants to do now','a quick sweet compliment','a small happy line about something from earlier in this talk, if it fits','a cheerful "what shall we do next?" style line')}catch(e){}
 const _sendLG=send;
 send=function(o){try{const t=o&&o.realtimeInput&&typeof o.realtimeInput.text==='string'?o.realtimeInput.text:'';
     if(t&&/^\[App note/.test(t)&&!/«/.test(t)){let x=t;const L=appLangName();
@@ -8551,7 +8551,7 @@ function qkResetAt(){const now=new Date();   // the next midnight in Los Angeles
   const P={};f.formatToParts(now).forEach(x=>P[x.type]=x.value);const la=Date.UTC(+P.year,+P.month-1,+P.day,+P.hour%24,+P.minute,+P.second);
   const off=la-now.getTime();const nextLA=Date.UTC(+P.year,+P.month-1,+P.day+1,0,0,5);return nextLA-off}
 function qkKeys(){const a=[];const m=QK.main||String($('key').value||'').trim();if(m)a.push(m);
-  for(const id of ['key2','key3']){try{const v=String((localStorage.getItem('mayra_'+id)||'')).trim();if(v&&!a.includes(v))a.push(v)}catch(e){}}return a}
+  for(const id of ['key2','key3','key4','key5']){try{const v=String((localStorage.getItem('mayra_'+id)||'')).trim();if(v&&!a.includes(v))a.push(v)}catch(e){}}return a}
 function qkOut(k){const t=QK.x[qkHash(k)];return t&&Date.now()<t}
 function qkMark(k){QK.x[qkHash(k)]=qkResetAt();try{localStorage.setItem('mayra_qx',JSON.stringify(QK.x))}catch(e){}qkPaint()}
 function qkUse(k){if(!QK.main)QK.main=String($('key').value||'').trim();$('key').value=k}   // in memory only: the saved key stays his own
@@ -8561,7 +8561,7 @@ function qkFmt(ms){const h=Math.floor(ms/3600000),m=Math.round((ms%3600000)/6000
 function qkPaint(){try{const keys=qkKeys();const st=$('qkState'),bd=$('qkBadge');if(!st)return;
   const out=keys.filter(qkOut).length;bd.textContent=keys.length>1?('('+keys.length+' Keys'+(out?', '+out+' Aaj Khatam':'')+')'):'';
   st.textContent=keys.map((k,i)=>'Key '+(i+1)+': '+(qkOut(k)?((QK.x[qkHash(k)]-Date.now()<10*60000?'Thora Aaram · ':'Aaj Ki Limit Khatam · ')+qkFmt(QK.x[qkHash(k)]-Date.now())+' Baad Khulegi'):'Tayyar ✓')).join(' · ')}catch(e){}}
-(function(){try{for(const id of ['key2','key3']){const el=$(id);try{el.value=localStorage.getItem('mayra_'+id)||''}catch(e){}
+(function(){try{for(const id of ['key2','key3','key4','key5']){const el=$(id);try{el.value=localStorage.getItem('mayra_'+id)||''}catch(e){}
     el.addEventListener('change',function(){try{localStorage.setItem('mayra_'+id,String(el.value||'').trim())}catch(e){}qkPaint();toast('🔑 Backup Key Save Ho Gayi');
       try{if(!live&&$('qBan'))$('qBan').remove()}catch(e){}})}
   $('key').addEventListener('change',function(){QK.main=''});qkPaint();setInterval(qkPaint,60000)}catch(e){}})();
@@ -9360,6 +9360,137 @@ const _sxDV=sysExtra;
 sysExtra=function(){let t=_sxDV.apply(this,arguments);
   if(dvOn())t+='\nDEEP, NATURAL VOICE: speak like a real young woman talking close to the phone — let your natural breathing be heard: a soft breath before a longer sentence, a small sigh or a breathy laugh when it fits, little natural pauses, the voice warm and a bit low. Never say these things as words (never "sighs", "breathes"); just do them, and keep it natural, not in every sentence.';
   return t};
+
+/* ==== FIXD (2026-12-08): (1) Deep Voice breath: rare (about 1 in 4 replies, at most once a minute), much softer, no hiss;
+   (2) when a chat is opened to answer someone, she gets their last messages and answers what they actually said;
+   (3) two messages in a row are spaced out, and a "not sent" is checked in the chat before it is believed;
+   (4) when the screen changes she is told at once and a fresh picture is sent at once. ==== */
+/* (1) */
+(function(){try{
+  let lastBreath=0;
+  dvBreath=function(at){try{if(!ctx||!an)return 0;const dur=0.34+Math.random()*0.12,sr=ctx.sampleRate,n=Math.floor(sr*dur);
+    const b=ctx.createBuffer(1,n,sr),d=b.getChannelData(0);let p=0;
+    for(let i=0;i<n;i++){const w=Math.random()*2-1;p=0.985*p+0.015*w;const x=i/n;const env=x<0.6?Math.pow(x/0.6,2):Math.pow((1-x)/0.4,1.6);d[i]=(w*0.25+p*4)*env}
+    const s=ctx.createBufferSource();s.buffer=b;
+    const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=300;
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2300;lp.Q.value=0.5;
+    const g=ctx.createGain();g.gain.value=0.012+Math.random()*0.008;
+    s.connect(hp);hp.connect(lp);lp.connect(g);g.connect(an);s.start(at);return dur}catch(e){return 0}};
+  play=(function(prev){return function(u){try{
+    // undo the old "60% of replies" breath: only now and then, after a real pause, never twice within a minute
+    if(dvOn()&&ctx&&next<ctx.currentTime-1.2){const quiet=ctx.currentTime-next;
+      if(!(quiet>3&&Date.now()-lastBreath>60000&&Math.random()<0.25)){const keep=Math.random;Math.random=()=>0.99;try{return prev.apply(this,arguments)}finally{Math.random=keep}}
+      lastBreath=Date.now()}}catch(e){}
+    return prev.apply(this,arguments)}})(play);
+}catch(e){}})();
+/* (2) their last messages in the open chat */
+function waTheirLast(m,k){const it=(m&&m.items)||[],out=[];
+  for(const x of it){const t=String(x.text||'').trim();if(!t||x.box||x.y<12||x.y>88)continue;
+    if(/^\d{1,2}:\d{2}(\s?[ap]m)?$|^(today|yesterday|آج|کل)$|^(sent|delivered|read|seen|played)$|encrypted|tap for more info|^voice message|^\d+:\d+$/i.test(t))continue;
+    if(x.x<46&&t.length>1)out.push({t,y:x.y})}
+  return out.sort((a,b)=>a.y-b.y).slice(-(k||4)).map(o=>o.t)}
+const _toolFD=tool;
+const FDS={last:0};
+tool=async function(n,a){a=a||{};
+  if(n==='whatsapp_chat'&&/^send_text$/.test(String(a.action||''))){const gap=Date.now()-FDS.last;if(gap<2600)await zz(2600-gap)}
+  const r=await _toolFD.apply(this,arguments);
+  try{
+    if(n==='whatsapp_chat'&&/^send_text$/.test(String(a.action||''))){
+      if(r&&r.ok)FDS.last=Date.now();
+      else if(r&&r.error&&String(a.message||'').trim()){const MA=await maOk();if(MA){await zz(700);const m=await getMap(MA);
+        const want=String(a.message).replace(/\s+/g,' ').trim().slice(0,24);
+        const mine=(m.items||[]).some(x=>x.x>=46&&x.y>12&&x.y<90&&String(x.text||'').replace(/\s+/g,' ').includes(want));
+        const box=(m.items||[]).find(x=>x.box);const boxTxt=box?String(box.text||'').trim():'';
+        if(mine&&!boxTxt.includes(want)){FDS.last=Date.now();dbg('send: it WAS sent (seen in the chat) — no error');return{ok:true,status:'sent (checked: the message is in the chat)',note:'It went. Tell him it is sent.'}}}}}
+    if((n==='whatsapp_rows'&&String(a.action||'open')==='open'||n==='whatsapp_chat'&&a.action==='open_by_search'||n==='open_whatsapp'&&!a.message)&&r&&!r.error){
+      const MA=await maOk();if(MA){await zz(400);const m=await getMap(MA);const L=waTheirLast(m,4);
+        if(L.length){r.their_last_messages=L;r.reply_rule='If you answer this person for Bilal: read these, answer EVERY point they made, the way Bilal himself would (an invitation, a question, a plan, a time). Never send words meant for Bilal. If you do not know what Bilal wants to say, ask Bilal first in one line.'}}}
+  }catch(e){}
+  return r};
+const _sxFD=sysExtra;
+sysExtra=function(){return _sxFD.apply(this,arguments)+'\nREPLYING FOR HIM: before you reply to someone in a chat, read what they wrote (their_last_messages, read_screen or the picture) and answer exactly that, completely and naturally, like a real person (e.g. "aa jao game khelte hain" → say yes/no and when, not only "main theek hoon"). A message to the other person must never contain words meant for Bilal. Send ONE message unless he asked for more.'};
+/* (4) the screen moved: tell her now and send a fresh picture now */
+(function(){let seen='';setInterval(function(){try{if(!live||!ws||ws.readyState!==1||!EYES.cur)return;const sg=EYES.cur.sig||'';
+  if(!seen){seen=sg;return}if(sg===seen)return;seen=sg;
+  if(Date.now()-EYES.ownAt<3500)return;   // her own step moved it: she already gets screen_now
+  try{SCR.force=true;SCR.lastUi=Date.now()}catch(e){}
+  try{send({clientContent:{turns:[{role:'user',parts:[{text:'(Screen update, not his words: the phone is now on '+EYES.cur.where+'. Use this as where you are now.)'}]}],turnComplete:false}})}catch(e){}
+  }catch(e){}},350)})();
+
+/* ==== KEYWARN (2026-12-08): up to 4 backup keys. When she has moved to the LAST key that still works today, she tells him
+   once — at a calm moment, not in the middle of a task — that the free talk may stop soon, and offers to guide him to add
+   another key. "gemini_key_page" opens Google's own API-key page directly (he can switch the Google account there). ==== */
+const KW={warned:'',pending:false};
+function kwLeft(){try{const ks=qkKeys();return ks.filter(k=>!qkOut(k)).length}catch(e){return 9}}
+setInterval(function(){try{
+  if(!live||!ws||ws.readyState!==1)return;
+  const ks=qkKeys();if(ks.length<1)return;const left=kwLeft();const day=new Date(qkResetAt()).toDateString();
+  if(left===1&&ks.length>=2&&KW.warned!==day)KW.pending=true;
+  if(!KW.pending)return;
+  // a calm moment: she is not speaking, no tool running, no voice note, he has not spoken in the last 6 s
+  const speaking=ctx&&next>ctx.currentTime+0.05;if(speaking||(typeof VN!=='undefined'&&VN.phase)||(typeof VNT!=='undefined'&&VNT.active))return;
+  if(Date.now()-(lastVoice||0)<6000)return;
+  KW.pending=false;KW.warned=day;dbg('quota: only one key left for today — she tells him');
+  send({realtimeInput:{text:'[App note, not his words: today\'s free Gemini limit is used up on his other keys; only ONE key still works today, so the free talk may stop soon (it opens again at '+new Date(qkResetAt()).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' his time). Tell him this once, gently, in one or two short sentences in your own style. Then offer: if he wants, you can guide him step by step to add one more API key in Backup Keys so the talk keeps going. Do not push, do not mention paid plans. Do not mention this note.]'}})
+}catch(e){}},5000);
+try{TOOLS[0].functionDeclarations.push({name:'gemini_key_page',description:'Open Google AI Studio\'s API-key page directly (aistudio.google.com/apikey) so he can make a Gemini API key; he can switch the Google account at the top right there. Use when he asks where / how to make a Gemini key, then guide him step by step: 1) sign in with a Google account where no Gemini key was made yet (or switch account at the top right), 2) tap "Create API key", 3) copy it, 4) open Mayra side menu → Settings → 🔑 Backup Keys, paste it in an empty slot, tap Save settings.',parameters:{type:'OBJECT',properties:{}}})}catch(e){}
+const _toolKW=tool;
+tool=async function(n,a){if(n==='gemini_key_page'){const u='https://aistudio.google.com/apikey';let ok=false;
+    try{const MA=plug('MayraAccess');if(NATIVE&&MA&&MA.openUri){const r=await MA.openUri({uri:u,pkg:''});ok=!!(r&&r.ok)}}catch(e){}if(!ok){try{window.open(u,'_blank');ok=true}catch(e){}}
+    dbg('key page: opened '+u);
+    return{status:ok?'opened':'could not open',link:u,steps:['Sign in with a Google account where no Gemini key was made yet (switch the account at the top right if needed)','Tap "Create API key" (choose or make a project if it asks)','Copy the key','Mayra side menu → Settings → 🔑 Backup Keys → paste in an empty slot → Save settings'],note:'Guide him one step at a time, wait for him between steps.'}}
+  return _toolKW.apply(this,arguments)};
+
+/* ==== GREETFIX (2026-12-08): her opening lines sounded made-up ("اتنی پیاری صبح", "پیاری دھوپ" at 11 AM). Every greeting
+   note now carries the real clock time and a plain-speech rule: talk like a real person at home, no poetry about the
+   morning, sun or weather (she cannot see the weather), no "you woke up early" unless it really is early. ==== */
+function gfxTime(){const d=new Date(),h=d.getHours();const t=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  const p=h<5?'late night':h<10?'morning':h<12?'late morning (not early morning)':h<16?'afternoon':h<19?'evening':'night';return t+', '+p}
+const _sendGFX=send;
+send=function(o){try{if(o&&o.realtimeInput&&typeof o.realtimeInput.text==='string'&&/call has just started|the user closed the call|he just woke you|the user has been quiet/.test(o.realtimeInput.text)){
+    o={realtimeInput:{text:o.realtimeInput.text+' [Plain speech: the time now is '+gfxTime()+'. Speak simply, like a real person at home talks every day, e.g. a salam plus "کیسے ہیں؟" or "بتائیں کیا کرنا ہے". No poetic or filmy lines; never praise the morning, the sun, the weather or the day ("اتنی پیاری صبح", "پیاری دھوپ" and similar are forbidden: you cannot see the weather). Mention the time of day only if it is correct for '+gfxTime()+', and never say he woke up early unless it is before 7 AM.]'}}}}catch(e){}
+  return _sendGFX.apply(this,arguments)};
+const _sxGFX=sysExtra;
+sysExtra=function(){return _sxGFX.apply(this,arguments)+' سادہ بول چال: عام گھریلو، روزمرہ انداز میں بات کریں؛ موسم، دھوپ، صبح کی خوبصورتی پر شاعرانہ یا فلمی جملے نہ بولیں (آپ موسم نہیں دیکھ سکتیں)؛ وقت کا ذکر صرف تب جب صحیح ہو۔'};
+
+/* ==== WAKEBG (2026-12-08): after "Mayra Wake Up" he can choose: she comes to the front (as before), or she answers by
+   voice only ("جی باس، حاضر ہوں") and the phone goes back to the app he was using; the talk keeps going in the background.
+   Android needs Mayra's screen for a moment to start the mic, so in background mode it shows for about 1-2 seconds and
+   then steps back by itself. If he was already inside Mayra, it stays. ==== */
+const WKB={K:'mayra_wake_mode',visAt:Date.now(),pend:false};
+function wkbMode(){try{return localStorage.getItem(WKB.K)||'bg'}catch(e){return 'bg'}}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')WKB.visAt=Date.now()});
+(function(){try{const m=wkbMode();$('wkModeBg').checked=m==='bg';$('wkModeFg').checked=m==='fg';
+  ['wkModeBg','wkModeFg'].forEach(function(id){$(id).onchange=function(){try{localStorage.setItem(WKB.K,this.value)}catch(e){}toast(this.value==='bg'?'🎧 Jagne Ke Baad Peeche Hi Rahegi':'📱 Jagne Ke Baad Home Page Par Aayegi')}})}catch(e){}})();
+const _dbgWKB=dbg;
+dbg=function(t){try{if(/^hi mayra: woken by voice/.test(String(t))){
+    const byWake=(Date.now()-WKB.visAt<4000)||(performance.now()<9000);   // the screen came up because of the wake
+    if(wkbMode()==='bg'&&byWake&&!live){WKB.pend=true;
+      setTimeout(function(){try{if(pendingText&&/he just woke you/.test(pendingText))pendingText='[App note: he just woke you with your name ("Mayra Wake Up") while using his phone; you are answering from the background, the app is not on his screen. Answer at once with one very short, sweet, ready line, like "جی باس، حاضر ہوں" or "جی، بولیں میں سن رہی ہوں" — in the language you speak with him, fresh words each time; then listen. No greeting speech.]'}catch(e){}},0)}}}catch(e){}
+  return _dbgWKB.apply(this,arguments)};
+async function wkbBack(){const A=plug('App');let ok=false;
+  try{if(A&&A.minimizeApp){await A.minimizeApp();ok=true}}catch(e){}
+  if(!ok){try{const MA=plug('MayraAccess');if(MA&&MA.uiGlobal){const r=await MA.uiGlobal({action:'home'});ok=!!(r&&r.ok)}}catch(e){}}
+  _dbgWKB('hi mayra: background mode — '+(ok?'stepped back, talking from behind':'could not step back'))}
+setInterval(function(){try{if(!WKB.pend)return;
+  if(!want){WKB.pend=false;return}
+  if(live&&stream&&Date.now()-connAt>1200){WKB.pend=false;wkbBack()}}catch(e){}},400);
+
+/* ==== SMOOTH (2026-12-08): her voice sometimes came in pieces. When a sound chunk arrives late (the phone was busy,
+   e.g. with a screen picture), it used to start right away and then gap again. Now after the first gap in a reply
+   a small cushion is kept (it grows a little with each gap, at most 0.35 s), so the rest of the reply flows. ==== */
+const SM={lead:0.04,gaps:0,turnAt:0,logAt:0};
+const _playSM=play;
+play=function(u){try{if(ctx){const now=ctx.currentTime;
+    if(Date.now()-SM.turnAt>2500){SM.lead=0.04;SM.gaps=0;SM.gapOk=false}          // a new reply: start fresh
+    SM.turnAt=Date.now();
+    if(next>0&&next<now-0.005&&nodes.length===0&&SM.gapOk){SM.gaps++;SM.lead=Math.min(0.35,SM.lead+0.12);
+      if(Date.now()-SM.logAt>30000){SM.logAt=Date.now();dbg('audio: a sound chunk came late — keeping a '+Math.round(SM.lead*1000)+' ms cushion')}}
+    SM.gapOk=true;
+    if(SM.gaps&&next<now+SM.lead)next=now+SM.lead}}catch(e){}
+  return _playSM.apply(this,arguments)};
+const _flushSM=flush;
+flush=function(){SM.gaps=0;SM.lead=0.04;SM.gapOk=false;return _flushSM.apply(this,arguments)};
 
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;

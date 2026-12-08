@@ -192,13 +192,14 @@ public class MayraNotifyService extends NotificationListenerService {
         String text = cs(x.getCharSequence(Notification.EXTRA_TEXT));
         String big = cs(x.getCharSequence(Notification.EXTRA_BIG_TEXT));
         String conv = cs(x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE));
-        String sender = null;
+        String sender = null; long msgTime = 0;
         try {
             Parcelable[] msgs = x.getParcelableArray(Notification.EXTRA_MESSAGES);
             if (msgs != null && msgs.length > 0 && msgs[msgs.length - 1] instanceof Bundle) {
                 Bundle m = (Bundle) msgs[msgs.length - 1];
                 String mt = cs(m.getCharSequence("text")); if (!mt.isEmpty()) text = mt;
                 String ms = cs(m.getCharSequence("sender")); if (!ms.isEmpty()) sender = ms;
+                msgTime = m.getLong("time", 0);
             }
         } catch (Throwable ignored) {}
         if (text.isEmpty() && !big.isEmpty()) text = big;
@@ -221,10 +222,19 @@ public class MayraNotifyService extends NotificationListenerService {
 
         String dk = pkg + "|" + who + "|" + (isCall ? "call" : text);
         long now = System.currentTimeMillis();
+        // (2026-12-07) a message is told ONCE. WhatsApp re-posts the older notifications (same last message) when a new
+        // message from someone else comes, and again later: those are not new, so they are not told again.
+        // Only a NEW message (new text) from that person is told. Calls: once per ring (25 s).
+        if (!isCall && msgTime > 0 && now - msgTime > 3 * 60000) return;     // the newest message in it is old: a re-post
         Long last = seen.get(dk);
-        if (last != null && now - last < (isCall ? 25000 : 60000)) return;
+        if (last != null && now - last < (isCall ? 25000 : 24L * 3600000)) return;
         seen.put(dk, now);
-        if (seen.size() > 200) seen.clear();
+        if (seen.size() > 600) {   // forget only what is older than a day
+            long cut = now - 24L * 3600000;
+            java.util.Iterator<Map.Entry<String, Long>> it = seen.entrySet().iterator();
+            while (it.hasNext()) { if (it.next().getValue() < cut) it.remove(); }
+            if (seen.size() > 900) seen.clear();
+        }
 
         Ev e = new Ev();
         e.id = ++seq; e.key = sbn.getKey(); e.pkg = pkg; e.app = appLabel(pkg); e.who = who; e.group = group;
@@ -390,7 +400,8 @@ public class MayraNotifyService extends NotificationListenerService {
             ctx.append(e.call ? "Incoming " + ("phone".equals(e.app) ? "phone (SIM) call" : e.app + " call") : "New " + e.app + " message")
                .append(" from \"").append(e.who.isEmpty() ? "an unknown number" : e.who).append("\"");
             if (e.group != null) ctx.append(" in the group \"").append(e.group).append("\"");
-            if (!e.call && e.text != null && !e.text.isEmpty()) ctx.append(". Message: \"").append(e.text.length() > 220 ? e.text.substring(0, 220) : e.text).append("\"");
+            if (!e.call && isStatusReact(e.text)) ctx.append(". This is NOT a message: \"").append(e.who == null ? "someone" : e.who).append("\" liked (reacted to) his WhatsApp status. Say exactly that, like: <name> ne aapka WhatsApp status like kiya hai");
+            else if (!e.call && e.text != null && !e.text.isEmpty()) ctx.append(". Message: \"").append(e.text.length() > 220 ? e.text.substring(0, 220) : e.text).append("\"");
             if (rep >= 2) ctx.append(". This person has called ").append(rep).append(" times in the last few minutes");
             ctx.append(". Time of day: ").append(tod).append(".");
             String prompt = "You are Mayra, a warm, lively female AI companion on " + (uname.isEmpty() ? "his" : uname + "'s") + " phone. " +
@@ -501,8 +512,22 @@ public class MayraNotifyService extends NotificationListenerService {
     }
 
     /* varied lines made here, only when Gemini cannot be reached */
+    /* (2026-12-07) "X liked / reacted to your status" is not a message */
+    static boolean isStatusReact(String t) {
+        if (t == null) return false;
+        String x = t.toLowerCase();
+        return x.matches("(?s).*(liked your status|reacted .{0,20}to your status|to your status|your status update|نے آپ کا (اسٹیٹس|سٹیٹس)|آپ کے (اسٹیٹس|سٹیٹس)|स्टेटस को पसंद|আপনার স্ট্যাটাস).*");
+    }
+
     private String localLine(Ev e, String lang, String uname) {
         String who = e.who == null || e.who.isEmpty() ? null : e.who;
+        if (!e.call && isStatusReact(e.text)) {
+            boolean en0 = "en".equals(lang) || "bn".equals(lang) || "ne".equals(lang) || "ar".equals(lang);
+            String w = who == null ? (en0 ? "Someone" : "کسی") : who;
+            if (en0) return (uname.isEmpty() ? "" : uname + ", ") + w + " liked your WhatsApp status.";
+            if ("hi".equals(lang)) return (uname.isEmpty() ? "" : uname + ", ") + w + " ने आपका व्हाट्सएप स्टेटस लाइक किया है।";
+            return (uname.isEmpty() ? "" : uname + "، ") + w + " نے آپ کا واٹس ایپ اسٹیٹس لائک کیا ہے۔";
+        }
         boolean en = "en".equals(lang) || "bn".equals(lang) || "ne".equals(lang) || "ar".equals(lang);
         boolean hi = "hi".equals(lang);
         String app = "phone".equals(e.app) ? "" : e.app;
@@ -548,7 +573,7 @@ public class MayraNotifyService extends NotificationListenerService {
     static volatile int lastCode = 0;
     private static java.util.List<String> backupKeys(SharedPreferences sp) {
         java.util.List<String> l = new java.util.ArrayList<>(); String main = sp.getString("key", "");
-        for (String n : new String[]{"key2", "key3"}) { String k = sp.getString(n, ""); if (k != null && !k.trim().isEmpty() && !k.equals(main) && !l.contains(k.trim())) l.add(k.trim()); }
+        for (String n : new String[]{"key2", "key3", "key4", "key5"}) { String k = sp.getString(n, ""); if (k != null && !k.trim().isEmpty() && !k.equals(main) && !l.contains(k.trim())) l.add(k.trim()); }
         return l;
     }
 
