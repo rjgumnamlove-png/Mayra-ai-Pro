@@ -414,7 +414,7 @@ async function start(){
   stopping=false;$('start').disabled=true;status('مائیک کی اجازت درکار ہے…');
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:false,autoGainControl:true}});try{stream.getAudioTracks().forEach(t=>{t.onmute=()=>dbg('MIC muted by the system');t.onunmute=()=>dbg('mic unmuted');t.onended=()=>dbg('MIC ended')})}catch(e){}
-    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);try{const ls=ctx.createBiquadFilter(),lm=ctx.createBiquadFilter(),pk=ctx.createBiquadFilter(),hs=ctx.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=210;lm.type='peaking';lm.frequency.value=480;lm.Q.value=1.1;pk.type='peaking';pk.frequency.value=3100;pk.Q.value=1.2;hs.type='highshelf';hs.frequency.value=7200;[ls,lm,pk,hs].forEach(x=>x.gain.value=0);outG.connect(ls);ls.connect(lm);lm.connect(pk);pk.connect(hs);hs.connect(cp);window.__dvN={ls,lm,pk,hs};try{dvApply()}catch(e){}}catch(e){outG.connect(cp)}try{cp.threshold.value=-30;cp.knee.value=10;cp.ratio.value=4;cp.attack.value=0.004;cp.release.value=0.25}catch(e){}const mk=ctx.createGain();mk.gain.value=2.3;const lim=ctx.createDynamicsCompressor();try{lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.1}catch(e){}cp.connect(mk);mk.connect(lim);lim.connect(ctx.destination);
+    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);try{const ls=ctx.createBiquadFilter(),lm=ctx.createBiquadFilter(),pk=ctx.createBiquadFilter(),hs=ctx.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=210;lm.type='peaking';lm.frequency.value=480;lm.Q.value=1.1;pk.type='peaking';pk.frequency.value=3100;pk.Q.value=1.2;hs.type='highshelf';hs.frequency.value=7200;[ls,lm,pk,hs].forEach(x=>x.gain.value=0);outG.connect(ls);ls.connect(lm);lm.connect(pk);pk.connect(hs);hs.connect(cp);window.__dvN={ls,lm,pk,hs};try{dvApply()}catch(e){}}catch(e){outG.connect(cp)}try{cp.threshold.value=-26;cp.knee.value=12;cp.ratio.value=3.2;cp.attack.value=0.004;cp.release.value=0.25}catch(e){}const mk=ctx.createGain();mk.gain.value=2.0;const lim=ctx.createDynamicsCompressor();try{lim.threshold.value=-3;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=0.002;lim.release.value=0.1}catch(e){}cp.connect(mk);mk.connect(lim);lim.connect(ctx.destination);
     status('Gemini سے جڑ رہا ہے…');
     const w=ws=new WebSocket(URL_+encodeURIComponent(key));
     w.addEventListener('open',function(){if(w===ws)status('Gemini سے کنکشن ہو گیا، سیٹ اپ ہو رہا ہے…')});
@@ -9445,7 +9445,7 @@ try{localStorage.setItem('mayra_deepvoice','0')}catch(e){}
 dvOn=function(){return false};
 try{const c=$('dvOn');if(c){const l=c.closest('label');const n=l&&l.nextElementSibling;if(n&&n.classList.contains('small'))n.remove();if(l)l.remove()}}catch(e){}
 function dvSweet(){try{let N=window.__dvN;if(N&&!N.dummy){window.__dvReal=N;const z={gain:{setTargetAtTime:function(){}},dummy:true};window.__dvN={ls:z,lm:z,pk:z,hs:z,dummy:true}}N=window.__dvReal;if(!N)return;const on=!(typeof VNT!=='undefined'&&VNT.active);const t=ctx?ctx.currentTime:0;
-  N.ls.gain.setTargetAtTime(on?1:0,t,0.05);N.lm.gain.setTargetAtTime(on?-1.5:0,t,0.05);N.pk.gain.setTargetAtTime(on?-1:0,t,0.05);N.hs.gain.setTargetAtTime(on?2:0,t,0.05)}catch(e){}}
+  N.ls.gain.setTargetAtTime(on?1:0,t,0.05);N.lm.gain.setTargetAtTime(on?-1.5:0,t,0.05);N.pk.gain.setTargetAtTime(on?-1:0,t,0.05);N.hs.gain.setTargetAtTime(on?-1.5:0,t,0.05)}catch(e){}}
 setInterval(dvSweet,1000);
 const _sxB=sysExtra;
 sysExtra=function(){return _sxB.apply(this,arguments)+'\nVOICE: a sweet, clear, warm voice at a natural pace; no breathing sounds, sighs or breathy effects.'
@@ -9686,7 +9686,7 @@ try{const el=$('status');if(el&&window.MutationObserver){let busy=false;new Muta
   const st=document.createElement('style');st.textContent=
    '@property --dka{syntax:"<angle>";inherits:false;initial-value:0deg}@keyframes dkSpin{to{--dka:360deg}}'+
    '.dock{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 30px)!important;gap:20px!important}.chatopen .dock{bottom:calc(min(46vh,380px) + 12px)!important}'+
-   '#dkLine,#dkGlow{position:fixed;inset:0;pointer-events:none;z-index:1;display:none;background:conic-gradient(from var(--dka) at var(--cx,50%) var(--cy,85%),#ff004c,#ffb300,#2bff88,#00c3ff,#7c4dff,#ff00d4,#ff004c);animation:dkSpin var(--dks,6s) linear infinite}'+
+   '#dkLine,#dkGlow{position:fixed;pointer-events:none;contain:strict;z-index:1;display:none;background:conic-gradient(from var(--dka) at var(--cx,50%) var(--cy,85%),#ff004c,#ffb300,#2bff88,#00c3ff,#7c4dff,#ff00d4,#ff004c);animation:dkSpin var(--dks,6s) linear infinite}'+
    '#dkGlow{filter:blur(5px);opacity:calc(.22 + .55*var(--dkg,0))}'+
    'body.dkTalk{--dks:2.6s}body.dkMayra{--dks:1.3s}'+
    '.ui .status{border:1.5px solid transparent!important;background:linear-gradient(#0b0716d9,#0b0716d9) padding-box,conic-gradient(from var(--dka),#ff004c,#ffb300,#2bff88,#00c3ff,#7c4dff,#ff00d4,#ff004c) border-box!important;animation:dkSpin var(--dks,6s) linear infinite;box-shadow:0 0 calc(6px + 10px*var(--dkg,0)) rgba(170,100,255,.55)}';
@@ -9699,15 +9699,18 @@ try{const el=$('status');if(el&&window.MutationObserver){let busy=false;new Muta
     const W=innerWidth,H=innerHeight,call=document.getElementById('start'),tools=document.querySelector('.dock .tools');
     const bs=tools?[...tools.children].filter(b=>b.offsetParent!==null&&b.getBoundingClientRect().width>8):[];
     const cr=call&&call.offsetParent!==null?call.getBoundingClientRect():null;
-    if(!bs.length||!cr||document.body.classList.contains('chatopen')){ln.style.display=gl.style.display='none';last='';return}
+    const sd=document.getElementById('side'),pgx=document.getElementById('pg');
+    if(!bs.length||!cr||document.body.classList.contains('chatopen')||(sd&&sd.classList.contains('open'))||(pgx&&pgx.classList.contains('show'))||document.hidden){ln.style.display=gl.style.display='none';last='';return}
     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;bs.forEach(b=>{const r=b.getBoundingClientRect();x0=Math.min(x0,r.left);y0=Math.min(y0,r.top);x1=Math.max(x1,r.right);y1=Math.max(y1,r.bottom)});
     const p=6;x0-=p;y0-=p;x1+=p;y1+=p;const rr=(y1-y0)/2;
+    // (2026-12-08 perf) the light lives in a small box around the row only (it used to cover the whole screen and was redrawn every frame)
+    const P=14,BX=x0-P,BY=y0-P,BW=(x1-x0)+2*P,BH=(y1-y0)+2*P;x0-=BX;x1-=BX;y0-=BY;y1-=BY;
     const R=v=>Math.round(v*10)/10,cx=(x0+x1)/2,cy=(y0+y1)/2;
     // (2026-12-08) only around the row of round buttons; the call button keeps its own green / red light
     const d='M '+R(x0+rr)+' '+R(y0)+' H '+R(x1-rr)+' A '+R(rr)+' '+R(rr)+' 0 0 1 '+R(x1-rr)+' '+R(y1)+' H '+R(x0+rr)+' A '+R(rr)+' '+R(rr)+' 0 0 1 '+R(x0+rr)+' '+R(y0)+' Z';
-    const key=d+'|'+W+'x'+H;if(key===last){ln.style.display=gl.style.display='block';return}last=key;
-    const m1=svgUrl(d,3,W,H),m2=svgUrl(d,9,W,H);
-    [[ln,m1],[gl,m2]].forEach(([el,m])=>{el.style.webkitMaskImage=m;el.style.maskImage=m;el.style.webkitMaskSize=W+'px '+H+'px';el.style.maskSize=W+'px '+H+'px';el.style.webkitMaskRepeat='no-repeat';el.style.maskRepeat='no-repeat'});
+    const key=d+'|'+R(BX)+','+R(BY)+','+R(BW)+','+R(BH);if(key===last){ln.style.display=gl.style.display='block';return}last=key;
+    const m1=svgUrl(d,3,R(BW),R(BH)),m2=svgUrl(d,9,R(BW),R(BH));
+    [[ln,m1],[gl,m2]].forEach(([el,m])=>{el.style.left=R(BX)+'px';el.style.top=R(BY)+'px';el.style.width=R(BW)+'px';el.style.height=R(BH)+'px';el.style.webkitMaskImage=m;el.style.maskImage=m;el.style.webkitMaskSize=R(BW)+'px '+R(BH)+'px';el.style.maskSize=R(BW)+'px '+R(BH)+'px';el.style.webkitMaskRepeat='no-repeat';el.style.maskRepeat='no-repeat'});
     ln.style.setProperty('--cx',R(cx)+'px');ln.style.setProperty('--cy',R(cy)+'px');gl.style.setProperty('--cx',R(cx)+'px');gl.style.setProperty('--cy',R(cy)+'px');
     ln.style.display=gl.style.display='block'}catch(e){}}
   setInterval(measure,500);addEventListener('resize',function(){last='';setTimeout(measure,60)});
@@ -9749,7 +9752,7 @@ function pgDevRo(){return '<div class="pg-dev dvR">'+
 (function(){try{const st=document.createElement('style');st.textContent=
  '@property --dva{syntax:"<angle>";inherits:false;initial-value:0deg}@keyframes dvSpin{to{--dva:360deg}}@keyframes dvGlow{50%{text-shadow:0 0 18px #ffb300cc,0 0 40px #ff00d466}}'+
  '.dvR{text-align:center;padding-bottom:10px}'+
- '.dvR .dvName{margin:6px 0 4px;font-size:34px;font-weight:900;letter-spacing:.5px;background:linear-gradient(90deg,#ffe8a3,#fff,#ffc93c,#fff,#ffe8a3);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px #ffb30088);animation:dvShine 3s linear infinite}'+
+ '.dvR .dvName{margin:6px 0 4px;font-size:34px;font-weight:900;letter-spacing:.5px;background:linear-gradient(90deg,#ffe8a3,#fff,#ffc93c,#fff,#ffe8a3);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 18px #ffb30066}'+
  '@keyframes dvShine{to{background-position:-200% 0}}'+
  '.dvR .dvRole{display:inline-block;margin:2px 0 14px;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700;color:#f3e6ff;border:1.5px solid transparent;background:linear-gradient(#1b1330,#1b1330) padding-box,conic-gradient(from var(--dva),#ff004c,#ffb300,#2bff88,#00c3ff,#7c4dff,#ff00d4,#ff004c) border-box;animation:dvSpin 4s linear infinite;text-shadow:0 0 10px #c084fc}'+
  '.dvR .dvCard{margin:6px 4px 12px;padding:14px 16px;border-radius:18px;text-align:left;border:1.5px solid transparent;background:linear-gradient(160deg,#2a1d4a,#160f2a) padding-box,conic-gradient(from var(--dva),#ff004c,#ffb300,#2bff88,#00c3ff,#7c4dff,#ff00d4,#ff004c) border-box;animation:dvSpin 6s linear infinite;box-shadow:0 0 20px -6px #b14cff}'+
@@ -9762,7 +9765,7 @@ function pgDevRo(){return '<div class="pg-dev dvR">'+
  '.dvR .dvWA span{display:flex;flex-direction:column;align-items:flex-start;padding:8px 20px 8px 0;background:transparent}.dvR .dvWA{background-clip:border-box}'+
  '.dvR .dvWA{position:relative}.dvR .dvWA:before{content:"";position:absolute;inset:3px;border-radius:27px;background:linear-gradient(135deg,#0f3d2a,#0b2a2a);z-index:0}.dvR .dvWA>*{position:relative;z-index:1}'+
  '.dvR .dvWA b{font-size:15px}.dvR .dvWA small{font-size:13px;opacity:.85;letter-spacing:1px}'+
- '.dvR .dvThanks{margin:12px 10px 4px;font-size:14.5px;line-height:1.6;color:#e9dcff;text-shadow:0 0 10px #a855f766}'+'.dvR .dvCard p,.dvR .dvThanks{text-shadow:0 0 6px #00c3ff55,0 1px 2px #000a!important}'+'.dvR .dvCard b,.dvR .dvThanks b{background:linear-gradient(90deg,#ff7ad9,#ffd36b);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 0 6px #ff00d466)}';
+ '.dvR .dvThanks{margin:12px 10px 4px;font-size:14.5px;line-height:1.6;color:#e9dcff;text-shadow:0 0 10px #a855f766}'+'.dvR .dvCard p,.dvR .dvThanks{text-shadow:0 0 6px #00c3ff55,0 1px 2px #000a!important}'+'.dvR .dvCard b,.dvR .dvThanks b{background:linear-gradient(90deg,#ff7ad9,#ffd36b);-webkit-background-clip:text;background-clip:text;color:transparent!important;text-shadow:none!important;text-shadow:none}';
  document.head.appendChild(st)}catch(e){}})();
 
 /* ==== DEVRO + UPDTELL (2026-12-08): the Developer page in Roman Urdu (premium look), and when a new app version is out,
@@ -9922,6 +9925,42 @@ tool=async function(n,a){a=a||{};
       return{error:'not confirmed',message:'This puts the photo on his WhatsApp Status for everyone. Ask him first ("Status par laga doon?") and send only after he says yes.'};
     AIP.statusAt=0}
   return _toolAIPG.apply(this,arguments)};
+
+/* ==== PERF (2026-12-08): parts of the screen went blank while scrolling (too many RGB edges redrawn every frame on
+   this GPU). Now: every animation pauses while a list is being scrolled and for a moment after, the animated cards
+   keep their redraw inside themselves, and the RGB edges stop when they are off screen. ==== */
+(function(){try{
+  const st=document.createElement('style');st.textContent=
+   'html.scrl *,html.scrl *::before,html.scrl *::after{animation-play-state:paused!important}'+
+   '#side .vnPay,#side .vnAcc,#side .vnBn,#side .vnEp,#side .vnJc,#side #saveBtn,#side #upBox,#side #accBtn,#side #pwBtn,#side .modes button.mpx,#pg .pg-c,.dvR .dvCard,.dvR .dvRole,.dvR .dvWA,.dvR .avw,#freeCard,#nfxTest,.abLang{contain:paint}'+
+   '.rgbOff{animation-play-state:paused!important}';
+  document.head.appendChild(st);
+  let t=0;const root=document.documentElement;
+  document.addEventListener('scroll',function(){root.classList.add('scrl');clearTimeout(t);t=setTimeout(function(){root.classList.remove('scrl')},260)},{capture:true,passive:true});
+  document.addEventListener('touchmove',function(){root.classList.add('scrl');clearTimeout(t);t=setTimeout(function(){root.classList.remove('scrl')},260)},{capture:true,passive:true});
+  // RGB edges that are off screen do not run
+  if('IntersectionObserver' in window){const io=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('rgbOff',!e.isIntersecting)})},{rootMargin:'40px'});
+    const SEL='#side .vnPay,#side .vnAcc,#side .vnBn,#side .vnEp,#side .vnJc,#side #saveBtn,#side #upBox,#side #accBtn,#side #pwBtn,#side .modes button.mpx,#pg .pg-c,.dvR .dvCard,.dvR .dvRole,.dvR .dvWA,#nfxTest,#nfxRing,.abLang';
+    const seen=new WeakSet();setInterval(function(){try{document.querySelectorAll(SEL).forEach(function(el){if(!seen.has(el)){seen.add(el);io.observe(el)}})}catch(e){}},1000)}
+}catch(e){}})();
+
+/* ==== BREATHFIX (2026-12-08): loud in-breaths before her sentences. The loudness boost (compressor + make-up gain) was
+   also lifting her quiet in-breaths, so they sounded like gasps. Now each piece of her voice is checked in 20 ms steps:
+   quiet, noise-like parts (a breath, not a word) are made much softer before they are played; words are not touched.
+   The compressor lifts quiet sounds a little less, and she is told not to make audible in-breaths. ==== */
+const BRF={on:true};
+const _playBRF=play;
+play=function(u){try{if(BRF.on&&u&&u.byteLength>960&&!(typeof VNT!=='undefined'&&VNT.active)){
+    const n=u.byteLength>>1,dv=new DataView(u.buffer,u.byteOffset,n*2),F=480;   // 20 ms at 24 kHz
+    for(let s0=0;s0+F<=n;s0+=F){let e=0,z=0,prev=0;
+      for(let i=s0;i<s0+F;i++){const v=dv.getInt16(i*2,true)/32768;e+=v*v;if(i>s0&&((v>=0)!==(prev>=0)))z++;prev=v}
+      const rms=Math.sqrt(e/F),zcr=z/F;
+      if(rms<0.03&&rms>0.002&&zcr>0.18){const g=0.22;for(let i=s0;i<s0+F;i++){dv.setInt16(i*2,Math.round(dv.getInt16(i*2,true)*g),true)}}}
+  }}catch(e){}
+  return _playBRF.apply(this,arguments)};
+// the compressor lifts quiet sounds a little less (breaths were lifted to the level of words)
+const _sxBRF=sysExtra;
+sysExtra=function(){return _sxBRF.apply(this,arguments)+'\nBREATHING: never take a loud or audible in-breath before speaking or between sentences; no gasps and no panting. Just speak naturally and smoothly.'};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
