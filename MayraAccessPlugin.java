@@ -131,6 +131,123 @@ public class MayraAccessPlugin extends Plugin {
         call.resolve(o);
     }
 
+    /* (2026-12-09) which app is really in front (Mayra's bubble / screen sharing keep her page "visible" inside other apps) */
+    @PluginMethod
+    public void frontApp(PluginCall call) {
+        JSObject o = new JSObject();
+        String app = "";
+        try {
+            MayraAccessService s = MayraAccessService.instance;
+            if (s != null) {
+                try {
+                    for (android.view.accessibility.AccessibilityWindowInfo w : s.getWindows()) {
+                        if (w.getType() != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                        if (!(w.isActive() || w.isFocused())) continue;
+                        android.view.accessibility.AccessibilityNodeInfo r = w.getRoot();
+                        if (r != null && r.getPackageName() != null) { app = r.getPackageName().toString(); break; }
+                    }
+                } catch (Throwable ignored) { }
+                if (app.isEmpty()) {
+                    android.view.accessibility.AccessibilityNodeInfo r = s.getRootInActiveWindow();
+                    if (r != null && r.getPackageName() != null) app = r.getPackageName().toString();
+                }
+            }
+        } catch (Throwable ignored) { }
+        o.put("app", app);
+        call.resolve(o);
+    }
+
+    /* (2026-12-09) the media volume now, 0-100 (so a voice note can turn it up and put it back after) */
+    @PluginMethod
+    public void getVolume(PluginCall call) {
+        JSObject o = new JSObject();
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+            int max = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+            o.put("level", Math.round(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100f / max));
+            o.put("mode", am.getMode());
+            o.put("ok", true);
+        } catch (Exception e) { o.put("ok", false); }
+        call.resolve(o);
+    }
+
+    /* (2026-12-09) WhatsApp refused to record ("Can't record voice messages during a phone call") because the talk had put
+       the phone in call mode. This puts the phone back in normal mode just before the voice note. */
+    @PluginMethod
+    public void audioNormal(PluginCall call) {
+        JSObject o = new JSObject();
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+            int before = am.getMode();
+            if (before != android.media.AudioManager.MODE_NORMAL) am.setMode(android.media.AudioManager.MODE_NORMAL);
+            o.put("before", before);
+            o.put("mode", am.getMode());
+            o.put("ok", true);
+        } catch (Exception e) { o.put("ok", false); o.put("error", String.valueOf(e)); }
+        call.resolve(o);
+    }
+
+    /* (2026-12-09) Awareness: learn from his own taps (see MayraAccessService WATCH) */
+    @PluginMethod
+    public void watchSet(PluginCall call) {
+        MayraAccessService.watchSetOn(getContext(), Boolean.TRUE.equals(call.getBoolean("on", false)));
+        JSObject o = new JSObject(); o.put("ok", true); o.put("on", MayraAccessService.watching); call.resolve(o);
+    }
+    @PluginMethod
+    public void watchGet(PluginCall call) {
+        JSObject o = new JSObject();
+        try {
+            MayraAccessService.watchSave(getContext(), true);
+            Integer mx = call.getInt("max", 25);
+            o.put("items", new com.getcapacitor.JSArray(MayraAccessService.watchTop(getContext(), call.getString("pkg", ""), mx == null ? 25 : mx).toString()));
+            String pk = call.getString("pkg", "");
+            if (pk != null && !pk.isEmpty()) o.put("routes", new com.getcapacitor.JSArray(MayraAccessService.routesFor(getContext(), pk, 8).toString()));
+            if (Boolean.TRUE.equals(call.getBoolean("keyboard", false))) o.put("keyboard", new com.getcapacitor.JSArray(MayraAccessService.watchTop(getContext(), "keyboard", 12).toString()));
+            o.put("total", MayraAccessService.watchMap == null ? 0 : MayraAccessService.watchMap.length());
+            o.put("on", MayraAccessService.watching);
+            o.put("ok", true);
+        } catch (Exception e) { o.put("ok", false); }
+        call.resolve(o);
+    }
+    @PluginMethod
+    public void watchClear(PluginCall call) {
+        MayraAccessService.watchClear(getContext());
+        JSObject o = new JSObject(); o.put("ok", true); call.resolve(o);
+    }
+
+    /* (2026-12-09) open any Android settings page straight away (Wi-Fi, Bluetooth, hotspot, display, battery, storage, apps…) */
+    @PluginMethod
+    public void openSystemPage(PluginCall call) {
+        String p = String.valueOf(call.getString("page", "settings")).toLowerCase().trim();
+        String pkg = call.getString("pkg", "");
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        m.put("settings", Settings.ACTION_SETTINGS); m.put("wifi", Settings.ACTION_WIFI_SETTINGS); m.put("bluetooth", Settings.ACTION_BLUETOOTH_SETTINGS);
+        m.put("hotspot", "android.settings.TETHER_SETTINGS"); m.put("network", Settings.ACTION_WIRELESS_SETTINGS); m.put("mobile_data", Settings.ACTION_DATA_ROAMING_SETTINGS);
+        m.put("data_usage", "android.settings.DATA_USAGE_SETTINGS"); m.put("airplane", Settings.ACTION_AIRPLANE_MODE_SETTINGS); m.put("nfc", Settings.ACTION_NFC_SETTINGS);
+        m.put("display", Settings.ACTION_DISPLAY_SETTINGS); m.put("brightness", Settings.ACTION_DISPLAY_SETTINGS); m.put("dark_mode", "android.settings.DARK_THEME_SETTINGS");
+        m.put("night_light", "android.settings.NIGHT_DISPLAY_SETTINGS"); m.put("sound", Settings.ACTION_SOUND_SETTINGS); m.put("dnd", "android.settings.ZEN_MODE_SETTINGS");
+        m.put("battery", "android.intent.action.POWER_USAGE_SUMMARY"); m.put("battery_saver", Settings.ACTION_BATTERY_SAVER_SETTINGS); m.put("storage", Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+        m.put("apps", Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS); m.put("default_apps", Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS); m.put("location", Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+        m.put("security", Settings.ACTION_SECURITY_SETTINGS); m.put("privacy", Settings.ACTION_PRIVACY_SETTINGS); m.put("date_time", Settings.ACTION_DATE_SETTINGS);
+        m.put("language", Settings.ACTION_LOCALE_SETTINGS); m.put("keyboard", Settings.ACTION_INPUT_METHOD_SETTINGS); m.put("accessibility", Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        m.put("accounts", Settings.ACTION_SYNC_SETTINGS); m.put("about_phone", Settings.ACTION_DEVICE_INFO_SETTINGS); m.put("developer", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+        m.put("vpn", "android.settings.VPN_SETTINGS"); m.put("cast", "android.settings.CAST_SETTINGS"); m.put("notifications", "android.settings.NOTIFICATION_SETTINGS");
+        m.put("internet_panel", "android.settings.panel.action.INTERNET_CONNECTIVITY"); m.put("volume_panel", "android.settings.panel.action.VOLUME");
+        m.put("wifi_panel", "android.settings.panel.action.WIFI"); m.put("system_update", "android.settings.SYSTEM_UPDATE_SETTINGS"); m.put("sim", "android.settings.MANAGE_ALL_SIM_PROFILES_SETTINGS");
+        JSObject o = new JSObject();
+        try {
+            Intent i;
+            if ("app_info".equals(p) && pkg != null && !pkg.isEmpty()) i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+            else if ("app_notifications".equals(p) && pkg != null && !pkg.isEmpty()) { i = new Intent("android.settings.APP_NOTIFICATION_SETTINGS"); i.putExtra("android.provider.extra.APP_PACKAGE", pkg); }
+            else if ("wallpaper".equals(p)) i = Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper");
+            else { String a = m.get(p); if (a == null) a = Settings.ACTION_SETTINGS; i = new Intent(a); }
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try { getContext().startActivity(i); o.put("ok", true); }
+            catch (Exception e1) { Intent f = new Intent(Settings.ACTION_SETTINGS); f.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(f); o.put("ok", true); o.put("fallback", "main settings (this page is not on this phone)"); }
+        } catch (Exception e) { o.put("ok", false); o.put("error", String.valueOf(e)); }
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void setVolume(PluginCall call) {
         JSObject o = new JSObject();

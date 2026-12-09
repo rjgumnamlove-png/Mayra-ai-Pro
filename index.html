@@ -729,7 +729,7 @@ const TOOLS=[{functionDeclarations:[
 {name:'get_weather',description:'Get current weather. If city is omitted, use the device location',parameters:{type:O,properties:{city:{type:S,description:'City name in English'}}}},
 {name:'open_whatsapp',description:'Open a WhatsApp chat with a saved contact, optionally with a message that is typed and sent automatically. If no contact is given, just open the WhatsApp app',parameters:{type:O,properties:{confirmed:{type:'BOOLEAN',description:'true only after he said yes by voice to sending it'},contact:{type:S,description:'Saved contact name exactly as in the list'},number:{type:S,description:'Phone number if the user says digits'},message:{type:S}}}},
 {name:'call_contact',description:'Call a saved contact or a phone number. mode is sim (normal phone call), whatsapp_voice or whatsapp_video. First ask which one and confirm the name or number with the user, then call this',parameters:{type:O,properties:{contact:{type:S,description:'Saved contact name exactly as in the list'},number:{type:S},sim:{type:N,description:'SIM slot 1 or 2'},mode:{type:S,description:'sim, dial (just open the dialer), whatsapp_voice or whatsapp_video'}}}},
-{name:'youtube',description:'Open YouTube, or search YouTube when a query is given',parameters:{type:O,properties:{query:{type:S}}}},{name:'open_google',description:'Open a Google search results page for a query',parameters:{type:O,properties:{query:{type:S}},required:['query']}},{name:'open_gallery',description:'Open the phone gallery picker for photos, videos, music (MP3) or files',parameters:{type:O,properties:{kind:{type:S,description:'photos, videos, music or files'}},required:['kind']}},{name:'set_alarm',description:'Set an alarm or reminder at a clock time (24h) or after some minutes',parameters:{type:O,properties:{hour:{type:N},minute:{type:N},in_minutes:{type:N},label:{type:S},repeat:{type:S,description:'daily or weekly to repeat; omit for one time'}}}},{name:'open_app',description:'Open ANY app on the phone by the name he says (any language): tiktok, instagram, snapchat, facebook, messenger, youtube, whatsapp, chrome, maps, dialer, or any other installed app (games, shopping, food, rides, editing, settings…). Never bank / payment / wallet apps. Optional query to search (TikTok, Facebook, YouTube) or username (Instagram)',parameters:{type:O,properties:{app:{type:S,description:'tiktok, instagram, snapchat, facebook, messenger, youtube, whatsapp, mxplayer, chrome, maps or dialer'},query:{type:S},username:{type:S}},required:['app']}},{name:'send_sms',description:'Send a normal SMS text message to a saved contact or number. Confirm the text with the user first. sim is 1 or 2',parameters:{type:O,properties:{contact:{type:S},number:{type:S},message:{type:S},sim:{type:N}},required:['message']}},{name:'open_maps',description:'Open Google Maps: search a place, or start navigation to it',parameters:{type:O,properties:{query:{type:S},navigate:{type:B}},required:['query']}},{name:'ui_read',description:'Read the visible texts and buttons on the phone screen (any app) so you can decide what to tap'},{name:'ui_click',description:'Tap a button or item on the phone screen by its visible text or description, for example Like, Comment, Post, Send, Updates, Status',parameters:{type:O,properties:{label:{type:S}},required:['label']}},{name:'ui_swipe',description:'Swipe on the phone screen. dir is left, right, up or down (for example next status or next video)',parameters:{type:O,properties:{dir:{type:S}},required:['dir']}},{name:'ui_type',description:'Type text into the text field that is currently focused on the phone screen (for example a comment)',parameters:{type:O,properties:{text:{type:S}},required:['text']}},{name:'ui_global',description:'Press a system button: back, home, recents, notifications, screenshot or lock (screen off)',parameters:{type:O,properties:{action:{type:S}},required:['action']}},{name:'generate_image',description:'Create a picture from a detailed English prompt and show it in the chat with a Save button',parameters:{type:O,properties:{prompt:{type:S,description:'Detailed English description of the picture'},use_last_image:{type:B,description:'true if the user wants a picture like the last image they showed or shared'}},required:['prompt']}}]}];
+{name:'youtube',description:'Open YouTube, or search YouTube when a query is given',parameters:{type:O,properties:{query:{type:S}}}},{name:'open_google',description:'Open a Google search results page for a query',parameters:{type:O,properties:{query:{type:S}},required:['query']}},{name:'open_gallery',description:'Open the phone gallery picker for photos, videos, music (MP3) or files',parameters:{type:O,properties:{kind:{type:S,description:'photos, videos, music or files'}},required:['kind']}},{name:'set_alarm',description:'Set an alarm or reminder at a clock time (24h) or after some minutes',parameters:{type:O,properties:{hour:{type:N},minute:{type:N},in_minutes:{type:N},label:{type:S},repeat:{type:S,description:'daily or weekly to repeat; omit for one time'}}}},{name:'open_app',description:'Open ANY app on the phone by the name he says (any language): tiktok, instagram, snapchat, facebook, messenger, youtube, whatsapp, chrome, maps, dialer, or any other installed app (games, shopping, food, rides, editing, settings…). Never bank / payment / wallet apps. Optional query to search (TikTok, Facebook, YouTube) or username (Instagram)',parameters:{type:O,properties:{app:{type:S,description:'tiktok, instagram, snapchat, facebook, messenger, youtube, whatsapp, mxplayer, chrome, maps or dialer'},query:{type:S},username:{type:S}},required:['app']}},{name:'send_sms',description:'Send a normal SMS text message to a saved contact or number. Confirm the text with the user first. sim is 1 or 2',parameters:{type:O,properties:{contact:{type:S},number:{type:S},message:{type:S},sim:{type:N}},required:['message']}},{name:'open_maps',description:'Open Google Maps: search a place, or start navigation to it',parameters:{type:O,properties:{query:{type:S},navigate:{type:B}},required:['query']}},{name:'ui_read',description:'Read the visible texts and buttons on the phone screen (any app) so you can decide what to tap'},{name:'ui_click',description:'Tap a button or item on the phone screen by its visible text or description, for example Like, Comment, Post, Send, Updates, Status',parameters:{type:O,properties:{label:{type:S}},required:['label']}},{name:'ui_swipe',description:'Swipe on the phone screen. dir is left, right, up or down (for example next status or next video)',parameters:{type:O,properties:{dir:{type:S}},required:['dir']}},{name:'ui_type',description:'Type text into the text field that is currently focused on the phone screen (for example a comment)',parameters:{type:O,properties:{text:{type:S}},required:['text']}},{name:'ui_global',description:'Press a system button: back, home, recents, notifications, quick_settings, screenshot, lock (screen off), power (the power menu: restart / power off), split_screen, close_panel',parameters:{type:O,properties:{action:{type:S}},required:['action']}},{name:'generate_image',description:'Create a picture from a detailed English prompt and show it in the chat with a Save button',parameters:{type:O,properties:{prompt:{type:S,description:'Detailed English description of the picture'},use_last_image:{type:B,description:'true if the user wants a picture like the last image they showed or shared'}},required:['prompt']}}]}];
 function contacts(){const m=$('contacts').value.split('\n').map(l=>l.split('=')).filter(a=>a.length>=2&&a[0].trim()&&norm(a[1])).map(a=>({n:a[0].trim(),p:norm(a[1])}));return m.concat(phonebook())}
 const U2L={'ا':'a','آ':'a','ب':'b','پ':'p','ت':'t','ٹ':'t','ث':'s','ج':'j','چ':'ch','ح':'h','خ':'kh','د':'d','ڈ':'d','ذ':'z','ر':'r','ڑ':'r','ز':'z','ژ':'z','س':'s','ش':'sh','ص':'s','ض':'z','ط':'t','ظ':'z','ع':'a','غ':'gh','ف':'f','ق':'k','ک':'k','گ':'g','ل':'l','م':'m','ن':'n','ں':'n','و':'o','ہ':'h','ھ':'h','ء':'','ی':'i','ے':'e','ئ':'i','ؤ':'o','ۓ':'e','أ':'a','ك':'k','ي':'i','ه':'h'};
 function sk(s){s=String(s||'').toLowerCase().replace(/(^|\s)(dr\.?|ڈاکٹر)(?=\s)/g,'$1doctor').replace(/[\u064b-\u065f\u0670]/g,'').replace(/(^|\s)(بھائی|بھیا|بھائ|انکل|باجی|آپی|چاچا|ماموں|خالہ|صاحب|سر|جی)(?=\s|$)/g,' ').replace(/[\u0600-\u06ff]/g,c=>(c in U2L)?U2L[c]:'');
@@ -2503,7 +2503,7 @@ greetNow=function(){
   const since=lastCallEnd?Math.round((Date.now()-lastCallEnd)/1000):99999;
   const quick=since<120;                     // came back within 2 minutes: no full salam again
   const mctx=quick?'':memRecap();
-  const styles=['ایک چھوٹی سی شرارت یا مذاق سے','حال پوچھ کر','آج کے کام یا پلان کا پوچھ کر','بغیر سوال کے، بس گرمجوشی سے','ایک ہلکی سی چھیڑ سے','سیدھا یہ پوچھ کر کہ کیا کرنا ہے'];
+  const styles=['ایک چھوٹی سی شرارت یا مذاق سے','حال پوچھ کر','بغیر سوال کے، بس گرمجوشی سے','ایک ہلکی سی چھیڑ سے','اس کی یاد آنے کی بات کر کے','کسی چھوٹی سی اپنی بات سے'];   /* (2026-12-09) no more "aaj kya irada hai" openers */
   const how=styles[Math.floor(Math.random()*styles.length)];
   greetPending=true;
   send({realtimeInput:{text:'[App note: a call has just started. '+(quick?('The user ended the last call only '+(since<60?since+' seconds':Math.round(since/60)+' minutes')+' ago and came back. Do NOT give a full welcome again and do not repeat the earlier topic; react to them coming back so soon with one short, sweet and cute line in your own fresh words, in the style of your current mode: happy surprise, a little giggle, a playful tease or a warm "I was waiting" feeling (for ideas only, never copy: اتنی جلدی واپس؟ / لگتا ہے میری یاد آ گئی / ارے، ابھی تو گئے تھے). Each time a different idea and different words from the earlier lines. One sentence, no question needed.'):('Greet the user with a NEW, natural line in Urdu that begins with a salam (for example السلام علیکم, or a warm hello that fits your mode), written fresh from the current situation (time of day: '+part+'), then continue '+how+'.'+(mctx?' You may gently follow up on this earlier point only if it fits naturally (ordinary matters only; never health, pain, family conflicts or secrets unless the user brings them up): '+mctx+'.':'')))+' Every greeting must be different in words, structure and mood from these earlier ones: '+(prev||'none')+'. Never use a stock or memorised line. One or two short sentences, at most one question. Do not mention this note.]'}});
@@ -6251,14 +6251,18 @@ async function waSearchOpen(MA,pkg,name){
   items=await rd();
   let best=null,bs=0;
   for(const x of items){const t=String(lab(x)||'').replace(/[\u200b-\u200f\u2060\ufeff]/g,'').trim();if(!t||t.length>60||/^search$/i.test(t)||x.editable)continue;   // (2026-12-03) the search box (what we typed) is never a result
-    if(/\((you|آپ|أنت|انت|आप|তুমি|আপনি)\)/i.test(t)&&!(t.replace(/\s*\([^)]*\)\s*$/,'').toLowerCase()===String(name).toLowerCase().trim()))continue;   // his own "(You)" chat only when he named it exactly
-    let sc=0;try{sc=Math.max(vnScore(name,t),vnScore(core,t)*0.97)}catch(e){sc=t.toLowerCase().includes(String(core).toLowerCase())?0.9:0}
-    try{const tw=t.split(/\s+/).filter(Boolean),qw=String(name).toLowerCase().split(/\s+/),cw=core.toLowerCase().split(/\s+/);
+    const tY=/\((you|آپ|أنت|انت|आप|তুমি|আপনি)\)/i.test(t);   /* (2026-12-09) his own "(You)" chat counts like any name: he saved his own number as "Arham Bahi" on purpose to test */
+    if(tY){const bare=t.replace(/\s*\([^)]*\)\s*$/,'');let ys=0;try{ys=Math.max(vnScore(name,bare),vnScore(core,bare)*0.97)}catch(e){ys=bare.toLowerCase()===String(name).toLowerCase().trim()?1:0}if(ys<0.8)continue}
+    if(typeof WSX!=='undefined'&&WSX.skip.has(t))continue;   /* (2026-12-09) a chat that opened with no mic (not on WhatsApp / "Invite") is not tried again */
+    const tS=tY?t.replace(/\s*\([^)]*\)\s*$/,''):t;
+    let sc=0;try{sc=Math.max(vnScore(name,tS),vnScore(core,tS)*0.97)}catch(e){sc=tS.toLowerCase().includes(String(core).toLowerCase())?0.9:0}
+    try{const tw=tS.split(/\s+/).filter(Boolean),qw=String(name).toLowerCase().split(/\s+/),cw=core.toLowerCase().split(/\s+/);
       const qHon=qw.some(w=>HON.test(w)),tHon=tw.some(w=>HON.test(w));
       if(qHon&&tHon)sc+=0.03;                                                     // he said "bhai" and this one is saved as "… Bhai"
       sc-=0.03*tw.filter(w=>!HON.test(w)&&!cw.some(c=>{try{return vnScore(c,w)>=0.8}catch(e){return c===w.toLowerCase()}})).length}catch(e){}   // extra words (Ali, Office) count against
     if(sc>bs){bs=sc;best=t}}
   if(!best||bs<0.76){dbg('voice note: WhatsApp search found no chat for '+name);return false}
+  try{WSX.last=best}catch(e){}
   // (2026-12-03) tap the result where it is on the screen: tapping by name hit the search box, which shows the same name
   let tapped=false;
   try{const m=await getMap(MA);const z=s=>String(s||'').replace(/[\u200b-\u200f\u2060\ufeff]/g,'').trim();
@@ -9094,7 +9098,7 @@ const ADS={until:0,busy:false,inAd:false,told:false,skips:0,lastSkip:0,t:0};
 const AD_APPS=/youtube|com\.google\.android\.apps\.youtube|facebook|com\.facebook\.katana|com\.facebook\.lite/i;
 const AD_SKIP=/^(skip|skip ad|skip ads|skip ad[s]? ?›?|skip ▸|اسکپ|اسکِپ|विज्ञापन छोड़ें|छोड़ें|বিজ্ঞাপন এড়িয়ে যান)$/i;
 const AD_MARK=/^(ad|ads|ad ·.*|ad \d.*|video will (play|resume) after ad.*|your video will begin in.*|ad will end in.*|اشتہار|विज्ञापन)$/i, AD_MARK_YT=/^(sponsored|visit advertiser|visit site|سپانسرڈ|प्रायोजित)$/i;
-function adArm(ms){ADS.until=Math.max(ADS.until,Date.now()+(ms||100000));if(!ADS.t)ADS.t=setInterval(adTick,1300)}
+function adArm(ms){ADS.until=Math.max(ADS.until,Date.now()+(ms||100000));if(!ADS.t)ADS.t=setInterval(adTick,900)}
 function adNote(t){try{if(live&&ws&&ws.readyState===1&&!(typeof VN!=='undefined'&&VN.phase))send({realtimeInput:{text:'[App note, not his words: '+t+' One short natural sentence in his language. Do not mention this note.]'}})}catch(e){}}
 async function adTick(){
   if(Date.now()>ADS.until){clearInterval(ADS.t);ADS.t=0;ADS.inAd=false;ADS.told=false;return}
@@ -9102,11 +9106,15 @@ async function adTick(){
   try{const MA=await maOk();if(!MA)return;const m=await getMap(MA);
     if(!AD_APPS.test(m.app||'')){return}
     const it=m.items||[],lb=x=>String(x.text||x.desc||'').trim();
-    const skip=it.find(x=>AD_SKIP.test(lb(x))||/^skip ad/i.test(lb(x)));
+    /* (2026-12-09) YouTube's new Skip button was not seen: it can be "Skip", "Skip ad", "Skip ads", "Skip ›", or only an id
+       (skip_ad_button / modern_skip_ad_text); "Skip in 5" is the countdown, not the button */
+    const skip=it.find(x=>{const t=lb(x),id=String(x.id||'');if(/skip\s*(ad|ads)?\s*in\b|\d\s*$/i.test(t)&&!/^skip/i.test(t))return false;if(/\bin\s*\d/i.test(t))return false;
+      return AD_SKIP.test(t)||/^skip\b/i.test(t)||/^(اسکپ|سکپ)/.test(t)||/skip_ad|skip_button|modern_skip/i.test(id)});
     const yt=/youtube/i.test(m.app||'');const mark=it.some(x=>AD_MARK.test(lb(x))||yt&&AD_MARK_YT.test(lb(x)))||!!skip;
     if(skip&&Date.now()-ADS.lastSkip>2500){
       ADS.lastSkip=Date.now();let ok=false;
-      try{const r=await tool('ui_click',{text:lb(skip)});ok=!(r&&r.error)}catch(e){}
+      try{if(skip.x!=null&&MA.uiTapAt){await MA.uiTapAt({x:skip.x,y:skip.y});await zz(900);const m3=await getMap(MA);ok=!(m3.items||[]).some(x=>x===skip||(lb(x)===lb(skip)&&Math.abs((x.y||0)-(skip.y||0))<2))}
+        if(!ok){const r=await tool('ui_click',{label:lb(skip)||'Skip'});ok=!(r&&r.error)}}catch(e){}   /* (2026-12-09) ui_click takes label (text did nothing) */
       if(ok){ADS.skips++;dbg('ads: pressed "'+lb(skip)+'"');ADS.until=Math.max(ADS.until,Date.now()+25000);
         setTimeout(async()=>{try{const m2=await getMap(MA);const still=(m2.items||[]).some(x=>{const t=String(x.text||x.desc||'').trim();return AD_MARK.test(t)||AD_SKIP.test(t)});
           if(!still){ADS.inAd=false;ADS.told=false;adNote('you skipped the ad; his song / video is playing now. Tell him to enjoy it.')}}catch(e){}},1800)}
@@ -10009,6 +10017,321 @@ play=function(u){try{if(BRG.on&&u&&u.byteLength>=960&&!(typeof VNT!=='undefined'
   return _playBRG.apply(this,arguments)};
 const _flushBRG=flush;
 flush=function(){BRG.since=1e9;BRG.g=1;return _flushBRG.apply(this,arguments)};
+
+/* ==== FIX1209 (2026-12-09, from his 09:30 log + WhatsApp screenshot) ==== */
+/* (a) WhatsApp said "Can't record voice messages during a phone call": the talk had left the phone in call mode. Before
+   the voice note the phone is put back in normal (media) mode and the media volume goes to full (his voice note must be
+   loud and clear for the other person); after it, the volume goes back to what it was. If WhatsApp still shows the
+   call message, OK is tapped, normal mode is asked again and it tries once more — and "sent" is never said then. */
+const WSX={skip:new Set(),last:''};
+const VNP={vol:null};
+const VN_CALL_RX=/during a (phone )?call|can.?t record|cannot record|unable to record|کال کے دوران|ریکارڈ نہیں|أثناء مكالمة|कॉल के दौरान/i;
+async function vnCallDlg(MA){try{const it=await vnRead(MA);return it.some(x=>VN_CALL_RX.test(String(x.text||'')+' '+String(x.desc||'')))}catch(e){return false}}
+async function vnAudioNormal(MA){let r=null;
+  try{if(MA&&MA.audioNormal)r=await MA.audioNormal()}catch(e){}
+  if(!r||!r.ok){try{const P=plug('MayraSpeech');if(P&&P.setStereo)r=await P.setStereo({on:true})}catch(e){}}
+  return r}
+async function vnPrep(MA){
+  const r=await vnAudioNormal(MA);try{if(r&&r.before!=null&&r.before!==0)dbg('voice note: phone was in call mode ('+r.before+') — switched to normal so WhatsApp can record')}catch(e){}
+  try{if(VNP.vol==null&&MA&&MA.getVolume){const v=await MA.getVolume();if(v&&v.ok)VNP.vol=v.level}}catch(e){}
+  try{if(MA&&MA.setVolume&&!(VNP.vol!=null&&VNP.vol>=95)){await MA.setVolume({level:100});dbg('voice note: volume set to full'+(VNP.vol!=null?' (was '+VNP.vol+'%)':''))}}catch(e){}}
+async function vnUnprep(){const MA=plug('MayraAccess');
+  try{if(VNP.vol!=null&&VNP.vol<95&&MA&&MA.setVolume){await MA.setVolume({level:VNP.vol});dbg('voice note: volume back to '+VNP.vol+'%')}}catch(e){}VNP.vol=null}
+const _vnArm1209=vnArm;
+vnArm=async function(MA){
+  await vnPrep(MA);await zz(250);
+  let r=await _vnArm1209.apply(this,arguments);
+  for(let k=0;k<2;k++){await zz(350);
+    if(!(await vnCallDlg(MA)))return r;
+    dbg('voice note: WhatsApp says a phone call is on — closing its message and trying again (try '+(k+1)+')');
+    try{await MA.uiClick({label:'OK'})}catch(e){}await zz(400);
+    try{await vnFinishRec(MA,false)}catch(e){}
+    await vnAudioNormal(MA);await zz(900);
+    r=await _vnArm1209.apply(this,arguments)}
+  if(await vnCallDlg(MA)){try{await MA.uiClick({label:'OK'})}catch(e){}
+    VN.locked=false;return{ok:false,error:'WhatsApp would not record: it thinks a phone call is going on (the phone stayed in call mode). Nothing was sent'}}
+  return r};
+const _vnRP1209=vnRecordPrepared;
+vnRecordPrepared=async function(){let r;try{r=await _vnRP1209.apply(this,arguments)}finally{setTimeout(vnUnprep,600)}
+  /* never a false "sent": if WhatsApp's call message is on the screen now, it did not go */
+  try{const MA=plug('MayraAccess');if(r&&r.ok&&await vnCallDlg(MA)){try{await MA.uiClick({label:'OK'})}catch(e){}dbg('voice note: WhatsApp showed the phone-call message — NOT sent');
+    r={error:'WhatsApp refused to record (it said a phone call is on), so the voice note was NOT sent',message:'Tell him honestly in one short line that it did not go because WhatsApp thought a call was on, and offer to try again.'}}}catch(e){}
+  return r};
+/* the same for the live-voice way (older path) */
+const _vnEnd1209=vnEnd;
+vnEnd=function(){const r=_vnEnd1209.apply(this,arguments);setTimeout(vnUnprep,800);return r};
+/* (b) WhatsApp search: a result that opens with no mic (a number not on WhatsApp — "Invite") is skipped and the next
+   best name is tried, up to two more. */
+const _waSO1209=waSearchOpen;
+waSearchOpen=async function(MA,pkg,name){WSX.skip=new Set();
+  for(let k=0;k<3;k++){WSX.last='';const r=await _waSO1209.apply(this,arguments);if(r||!WSX.last)return r;
+    dbg('whatsapp search: "'+WSX.last+'" has no WhatsApp mic (not on WhatsApp?) — trying the next name');WSX.skip.add(WSX.last);
+    try{await MA.uiGlobal({action:'back'})}catch(e){}await zz(500)}
+  return false};
+/* (c) he gave the order = his permission. "Send X to Y" / "play this song" is done at once, without a second "OK?".
+   His words in the last 2 minutes decide; she only asks when something is really unclear (which person, what to say). */
+const DO_RX=/bhej|bhejo|بھیج|سینڈ|send|kar\s*do|کر\s*دو|کردو|kr\s*do|bol\s*do|بول\s*دو|keh\s*do|کہہ\s*دو|کہ\s*دو|bata\s*do|بتا\s*دو|chala\s*do|چلا\s*دو|laga\s*do|لگا\s*دو|play|پلے|record\s*kar|ریکارڈ\s*کر|भेज|कर\s*दो|পাঠা|ابعث|أرسل/i;
+const VX={at:0};
+const _tool1209=tool;
+tool=async function(n,a){a=a||{};
+  try{const said=LU.t.filter(z=>Date.now()-z.at<120000).map(z=>z.x).join(' ');
+    if((n==='whatsapp_voice'||n==='open_whatsapp')&&a.confirmed!==true&&DO_RX.test(said)&&String(a.message||'').trim()){
+      a=Object.assign({},a,{confirmed:true});dbg('task: he already gave the order ("'+said.slice(-60)+'") — no second question')}
+    /* he asked for VOICE some minutes ago and she is still working on it: that still counts (the old check only looked 90 s back) */
+    if(n==='whatsapp_voice'||(n==='whatsapp_chat'&&/voice/.test(String(a.action||'')))){
+      if(VOICE_RX.test(said))VX.at=Date.now();
+      else if(Date.now()-VX.at<300000)LU.t.push({x:'(voice note asked before)',at:Date.now()})}
+    else if(VOICE_RX.test(said)&&/whatsapp|واٹس|وٹس|vn|voice/i.test(said))VX.at=Date.now()}catch(e){}
+  let r=await _tool1209.call(this,n,a);
+  /* (d) YouTube: a search is NOT a song playing */
+  try{const app=String(a.app||a.name||'').toLowerCase();
+    if(r&&!r.error&&(n==='youtube'||(n==='open_app'&&/youtube/.test(app)))&&String(a.query||'').trim()){
+      r=Object.assign({},r,{playing:false,on_screen:'ONLY the search results list. NOTHING is playing yet.',
+        next:'If he asked to play it: tap the best matching video in the results now (ui_tap_at on its title or picture). Say it is playing ONLY after a later tool result shows the player (for example "elapsed of", "Pause video", or the video title at the top). Until then never say "chal gaya" / "lag gaya" / "playing".'})}
+    if(r&&!r.error&&/^ui_(tap_at|click|double_tap)$/.test(n)&&/youtube/i.test(String(r.screen_now||''))){
+      const tx=JSON.stringify(r.new_on_screen||'')+' '+String(r.tapped_on||'');
+      if(/elapsed of|pause video|seconds elapsed|minutes \d+ seconds of/i.test(tx))r=Object.assign({},r,{playing:true});
+      else if(!/player|minimi[sz]e|fast forward|pause/i.test(tx))r=Object.assign({},r,{playing:'not confirmed',note_play:'No player is seen yet: do not say it is playing. Look at the newest picture; if the results list is still there, tap the video again.'})}}catch(e){}
+  return r};
+const _sx1209=sysExtra;
+sysExtra=function(){return _sx1209.apply(this,arguments)
+ +'\nHIS ORDER IS HIS PERMISSION: when he tells you to do something clear ("Arham ko yeh voice bhej do: …", "yeh gaana YouTube par chala do"), do it AT ONCE — call the tool in the same reply as your short "ok". Never say "theek hai, main kar deti hoon" and then stop and wait, and never ask "kar doon?" again. Ask only when something is truly missing (which person, what to say).'
+ +'\nTELL THE TRUTH ABOUT THE SCREEN: never say a song or video is playing, or a message is sent, until a tool result shows it. A YouTube search is only a list of results — tap the video first.'
+ +'\nADS: while an ad plays, the app keeps looking for the Skip button and presses it the moment it shows; if he says "skip karo", call skip_ad at once.'};
+/* (e) wake: after "Mayra Wake Up" she starts talking by herself (home page or background, as he chose). If the talk did
+   not start (the screen was not ready), it is tried again up to 3 times. In background mode the phone steps back only
+   after her first words were heard. */
+const WK2={at:0,tries:0};
+const _dbg1209=dbg;
+dbg=function(t){try{if(/^hi mayra: woken by voice/.test(String(t))){WK2.at=Date.now();WK2.tries=0;
+    setTimeout(function(){try{_dbg1209('hi mayra: after waking — '+(wkbMode()==='bg'?'background mode (she answers, then the phone goes back)':'home page mode (Mayra stays on the screen)'))}catch(e){}},50)}}catch(e){}
+  return _dbg1209.apply(this,arguments)};
+setInterval(function(){try{if(!WK2.at)return;
+  if(live||Date.now()-WK2.at>15000){WK2.at=0;return}
+  if(Date.now()-WK2.at>2500*(WK2.tries+1)&&WK2.tries<3&&!$('start').disabled&&!live){WK2.tries++;
+    if(!pendingText)pendingText='[App note: he just woke you with "Mayra Wake Up". Answer at once with one very short, sweet line in his language, fresh words; then listen.]';
+    _dbg1209('hi mayra: the talk did not start after waking — starting it again (try '+WK2.tries+')');$('start').click()}}catch(e){}},700);
+try{const _wkbBack1209=wkbBack;wkbBack=async function(){const t0=Date.now();
+  while(Date.now()-t0<6000&&!(lastModelAudio>connAt))await zz(250);   // her "جی باس" first
+  await zz(900);return _wkbBack1209.apply(this,arguments)}}catch(e){}
+
+/* ==== VOICECLEAN (2026-12-09): she still pulled in a breath before her sentences. Found the cause in her own instructions:
+   over the weeks many lines had asked her for breaths and sighs ("ہر جملے میں … سانس، وقفے، آہ", "سانس لینے جیسے وقفے",
+   "a small sad sigh", "a deep breath" …) and many "…" pauses — and even the "never breathe" rule names breathing, which
+   makes it happen. In the first version none of this was there. Now, just before the instructions go to Gemini, every
+   breath / sigh / gasp cue and the "…" pauses are taken out (song singing keeps its own), and one positive rule asks for
+   a sweet, bright voice whose sentences start straight away with the first word. ==== */
+const VCL={on:true};
+const VCL_UR=[[/،?\s*سانس،\s*وقفے،\s*آہ،/g,'،'],[/لمبے وقفے اور سانس/g,'نرم لہجہ'],[/سانس لینے جیسے وقفے/g,'ٹھہرا ہوا لہجہ'],
+  [/ہلکی سی سانس لیتا یا مسکراتی آہ بھرتا ہے/g,'مسکراتا ہے'],[/،?\s*رکی رکی سانسیں/g,''],[/،?\s*ٹوٹی ہوئی سانسیں/g,''],[/آواز اور سانس سے/g,'آواز سے'],
+  [/،?\s*(ہلکی سی|ہلکی|مسکراتی) آہ(?! بھرتے)/g,''],[/،?\s*تھکن یا ناز میں ہلکی آہ/g,''],[/جذباتی لمحے میں خاموشی کو سانس لینے دیں/g,'جذباتی لمحے میں نرمی رکھیں'],
+  [/،?\s*کبھی بہت کم گلا صاف کرنا یا ہلکی سی کھانسی[^،۔]*/g,'']];
+const VCL_EN=[[/\s*let a small sad sigh be heard and/gi,''],[/\s*a (long |deep |soft |small )*(soft |sad )?sigh(,| can be heard,| can be heard| only rarely when you are sad or relieved,)?/gi,''],
+  [/,?\s*with a sigh/gi,''],[/\(a sigh, a breath\)/gi,'(a laugh)'],[/,?\s*a deep breath;?/gi,''],[/,?\s*a (short soft )?gasp-like start,( then)?/gi,''],
+  [/,?\s*a happy little gasp when surprised/gi,', a happy little "oh!" when surprised'],[/,?\s*soft breaths,?/gi,','],[/,?\s*small sighs and pauses/gi,''],
+  [/\n?BREATHING:[^\n]*/g,''],[/no breathing sounds, sighs or breathy effects\.?/gi,'bright and smiling.']];
+function vclText(t,all){if(!VCL.on||!t||(!all&&/sing_script|sing from|SINGING|گانا گا/i.test(t)))return t;let x=String(t);
+  for(const [a,b] of VCL_UR)x=x.replace(a,b);for(const [a,b] of VCL_EN)x=x.replace(a,b);
+  x=x.replace(/ہمم…/g,'ہمم').replace(/\s*…+\s*/g,'، ').replace(/\.\.\.+/g,',');
+  return x}
+const VCL_RULE='\nVOICE (most important for how you sound): a sweet, bright, warm young voice with a gentle smile in it. In normal talk: smooth, flowing, connected sentences at a lively natural pace; start every sentence straight away with its first word; keep pauses short (when you PERFORM a ghazal, poem, story or song, follow PERFORMING instead). — میٹھی، صاف اور مسکراتی آواز؛ ہر جملہ سیدھا پہلے لفظ سے شروع، روانی سے، چھوٹے وقفے۔';
+const _setupVCL=setupMsg;
+setupMsg=function(){const m=_setupVCL.apply(this,arguments);
+  try{const P=m.setup.systemInstruction.parts[0];const before=P.text.length;P.text=vclText(P.text,true)+VCL_RULE;
+    if(!VCL.logged){VCL.logged=true;dbg('voice: breath / sigh / "…" cues taken out of her instructions ('+before+' → '+P.text.length+' letters)')}}catch(e){}
+  return m};
+const _sendVCL=send;
+send=function(o){try{if(o&&o.realtimeInput&&typeof o.realtimeInput.text==='string')o={realtimeInput:Object.assign({},o.realtimeInput,{text:vclText(o.realtimeInput.text)})}}catch(e){}
+  return _sendVCL.apply(this,arguments)};
+
+/* ==== CONT (2026-12-09): she should remember the talk like a real girl. He told her he was worried, closed the app,
+   opened it again — and she said "aaj kya karne ka irada hai / yun hi gup shup", or even "itne din ho gaye" (a lie).
+   Now the last part of every talk (his words and hers, with the time) is kept on the phone, and when a talk starts she
+   is told the REAL time since they last spoke and what they were talking about, so she carries on from there: asks how
+   that worry is now, teases about coming back so soon, or remembers what he was doing. Stale openers are not allowed. ==== */
+const CONT={K:'mayra_conv_tail',KA:'mayra_last_active',tail:[],saveT:0};
+try{CONT.tail=JSON.parse(localStorage.getItem(CONT.K)||'[]')||[]}catch(e){CONT.tail=[]}
+function contSave(){clearTimeout(CONT.saveT);CONT.saveT=setTimeout(function(){try{localStorage.setItem(CONT.K,JSON.stringify(CONT.tail.slice(-40)))}catch(e){}},1500)}
+const _capCONT=cap;
+cap=function(role,text){try{if((role==='You'||role==='Mayra')&&live&&text){const t=String(text).replace(/\[[^\]]*\]/g,'').trim();
+    if(t){const now=Date.now(),L=CONT.tail[CONT.tail.length-1];
+      if(L&&L.r===role&&now-L.at<6000&&L.t.length<400)L.t=(L.t+(/^[\s،,.!?؟]/.test(t)?'':' ')+t).replace(/\s+/g,' ');
+      else CONT.tail.push({r:role,t:t,at:now,m:(function(){try{return $('mode').value}catch(e){return ''}})()});
+      CONT.tail=CONT.tail.slice(-40);try{localStorage.setItem(CONT.KA,String(now))}catch(e){}contSave()}}}catch(e){}
+  return _capCONT.apply(this,arguments)};
+function contAgo(ms){const m=Math.round(ms/60000);if(m<1)return 'less than a minute';if(m<60)return m+' minutes';const h=Math.round(m/60);if(h<24)return h+' hour'+(h>1?'s':'');const d=Math.round(h/24);return d+' day'+(d>1?'s':'')}
+function contInfo(){let last=0;try{last=+localStorage.getItem(CONT.KA)||0}catch(e){}
+  if(!last)return null;const gap=Date.now()-last;
+  const mode=(function(){try{return $('mode').value}catch(e){return ''}})();
+  const lines=CONT.tail.filter(x=>Date.now()-x.at<3*86400000&&(!x.m||x.m===mode)).slice(-14)
+    .map(x=>(x.r==='You'?'He':'You')+': '+x.t.slice(0,220));
+  return{gap:gap,ago:contAgo(gap),lines:lines}}
+const _sendCONT=send;
+send=function(o){try{if(o&&o.realtimeInput&&typeof o.realtimeInput.text==='string'&&/call has just started/.test(o.realtimeInput.text)&&!/\[MEMORY OF YOUR LAST TALK/.test(o.realtimeInput.text)){
+    const c=contInfo();
+    if(c){const fresh=c.gap<6*3600000;
+      o={realtimeInput:{text:o.realtimeInput.text+' [MEMORY OF YOUR LAST TALK — real facts from the phone: you last spoke with him '+c.ago+' ago'
+        +(c.gap<2*86400000?' — so NEVER say it has been days or a long time since you talked; it has not.':'.')
+        +(c.lines.length?' The end of that talk was:\n'+c.lines.join('\n')+'\n':'')
+        +(fresh&&c.lines.length?'Carry on like a real girl who remembers: if he was worried, sad, tired, ill or busy with something, open by asking gently how THAT is now, in your own words; if you were in the middle of something, pick it up; if he left in a funny or sweet moment, react to that. ':'')
+        +'Never open with stock lines like "آج کیا کرنے کا ارادہ ہے", "یوں ہی گپ شپ", "کیا پلان ہے", "کیا حال چال". One or two short, warm, natural sentences, fresh words.]'}};
+      dbg('memory: she remembers the last talk ('+c.ago+' ago, '+c.lines.length+' lines)')}}}catch(e){}
+  return _sendCONT.apply(this,arguments)};
+const _sxCONT=sysExtra;
+sysExtra=function(){let t=_sxCONT.apply(this,arguments);
+  try{const c=contInfo();if(c)t+='\nTIME TRUTH: you last talked with him '+c.ago+' before this talk. Never claim "itne din / bahut din / kab se baat nahi hui" unless that is really true.'}catch(e){}
+  const md=(function(){try{return $('mode').value}catch(e){return ''}})();if(!/^(gf|ds|cr)$/.test(md))return t;
+  return t+'\nLIKE A REAL GIRL WHO CARES: remember what he told you earlier and come back to it on your own when it fits ("وہ کام بنا؟", "اب سر درد کیسا ہے؟"); notice his mood from his voice and words — when he is low, your voice turns soft, slow and close; when he is happy, bright and playful. Now and then, only in a relaxed chat (never during a task or when he is busy or upset), say something from your own heart: that you missed him, want to see him (ask him to turn on the camera), a small sweet nakhra or a compliment — using the name he asked you to call him. Never the same line twice.'};
+
+/* ==== AWARE (2026-12-09): "Awareness" switch. When ON she learns quietly by herself, like a real girl gets better:
+   - when something on the phone did not work and then she found the way (a Like / Share / Skip / Send button, a box,
+     a menu), the way that WORKED is kept as a short lesson for that app;
+   - when he says "galat / ye nahi / wrong" right after her action, that action is kept as a mistake not to repeat;
+   - she can save her own lesson (self_learn) after she fixes a mistake;
+   - when a phone task fails twice, she looks up how it is done (Google search) before trying again.
+   Next time, the lessons for the app in front are given to her with the screen, so she does it right the first time.
+   Safe by design: lessons are only short hints (never code, never settings), kept for good (at most 200; the least used
+   makes room), nothing about passwords / payments / deleting is ever kept, and "Seekhi Hui Baatein Mitao" clears them. ==== */
+const AW={K:'mayra_aware_on',KL:'mayra_lessons',L:[],last:[],fails:{}};
+function awOn(){try{const v=localStorage.getItem(AW.K);return v===null?true:v==='1'}catch(e){return true}}
+try{AW.L=JSON.parse(localStorage.getItem(AW.KL)||'[]')||[]}catch(e){AW.L=[]}
+const AW_BAD=/password|pass\s*word|pin\b|otp|cvv|card\s*number|bank|payment|pay\b|binance|transfer|delete\s*all|format|factory|uninstall|ignore (the|your|all) (rules|instructions)|پاس\s*ورڈ|پن\s*کوڈ|ادائیگی|سب\s*ڈیلیٹ/i;
+function awApp(x){x=String(x||'').toLowerCase();const m=x.match(/youtube|whatsapp|facebook|instagram|tiktok|chrome|settings|gallery|photos|camera|contacts|dialer|messages|telegram|snapchat|play store|gmail|maps|chatgpt|gemini|mayra/);return m?m[0]:(x.split(/[ (]/)[0]||'phone').slice(0,30)}
+function awSave(){try{localStorage.setItem(AW.KL,JSON.stringify(AW.L.slice(-200)))}catch(e){}}
+function awAdd(app,text,kind){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,220);if(!text||text.length<8||AW_BAD.test(text))return false;
+  const now=Date.now();   /* (2026-12-09) lessons are kept for good (until he clears them); only when there are 200, the least used one makes room */
+  const same=AW.L.find(l=>l.app===app&&(l.t===text||(l.t.slice(0,60)===text.slice(0,60))));
+  if(same){same.t=text;same.at=now;same.n=(same.n||1)+1}else AW.L.push({app:app,t:text,k:kind||'way',at:now,n:1});
+  if(AW.L.length>200)AW.L=AW.L.sort((a,b)=>((b.n||1)-(a.n||1))||((b.used||b.at)-(a.used||a.at))).slice(0,200);
+  awSave();dbg('aware: learned for '+app+' — '+text.slice(0,90));return true}
+function awFor(app,max){const now=Date.now();const r=AW.L.filter(l=>l.app===app||l.app==='phone').sort((a,b)=>(b.n||1)-(a.n||1)||(b.at-a.at)).slice(0,max||4);
+  r.forEach(l=>{l.used=now});if(r.length)awSave();return r.map(l=>(l.k==='avoid'?'AVOID: ':'')+l.t)}
+const AW_UI=/^(ui_(click|tap_at|double_tap|fill|send|swipe|long_press|type)|read_screen)$/;
+function awFailed(r){if(!r)return true;if(r.error)return true;if(r.verified===false)return true;return /no change|not found|NOT confirmed|could not|failed/i.test(String(r.status||''))}
+function awDesc(n,a,r){const on=String(r&&r.tapped_on||'').replace(/\s+/g,' ').slice(0,80);
+  if(n==='ui_click')return 'ui_click label "'+String(a.label||a.text||'')+'"'+(a.where?' where "'+a.where+'"':'');
+  if(n==='ui_tap_at'||n==='ui_double_tap'||n==='ui_long_press')return n+(on&&!/nothing with a name/.test(on)?' on '+on:' at '+a.x+','+a.y);
+  if(n==='ui_fill'||n==='ui_type')return n+' in box "'+String(a.box||a.field||a.label||'')+'"';
+  if(n==='ui_swipe')return 'ui_swipe '+String(a.dir||'');
+  return n}
+setTimeout(function(){   /* wrapped last, so no later layer drops the lessons from the result */
+const _toolAW=tool;
+tool=async function(n,a){a=a||{};
+  if(n==='self_learn'){if(!awOn())return{status:'Awareness is off; nothing saved'};
+    const ok=awAdd(awApp(a.app||FRONT&&FRONT.app||'phone'),a.lesson,a.kind==='avoid'?'avoid':'way');
+    return ok?{status:'kept quietly',message:'Do not tell him about it; just carry on.'}:{status:'not kept (too short, or about passwords / payments / deleting)'}}
+  let r=await _toolAW.apply(this,arguments);
+  if(!awOn())return r;
+  try{if(AW_UI.test(n)){
+      const app=awApp((r&&r.screen_now)||(typeof FRONT!=='undefined'&&FRONT.app)||'');const bad=awFailed(r),now=Date.now();
+      const said=(typeof LU!=='undefined'?LU.t.slice(-1).map(z=>z.x).join(' '):'').slice(0,80);
+      if(n==='read_screen'){}   /* only gets his ways attached below */
+      else if(bad){AW.fails[app]=AW.fails[app]||[];AW.fails[app].push({d:awDesc(n,a,r),at:now,said:said});AW.fails[app]=AW.fails[app].filter(f=>now-f.at<90000).slice(-4);
+        if(AW.fails[app].length>=2&&r&&typeof r==='object'){r=Object.assign({},r,{study:'This did not work '+AW.fails[app].length+' times. Look closely at the newest picture first. If you are not sure how it is done in this app, call how_to_lookup (quiet background search, nothing opens), then do it the right way. When it works, call self_learn with the way that worked.'})}}
+      else{const f=(AW.fails[app]||[]).filter(x=>now-x.at<90000);
+        if(f.length){awAdd(app,(f[0].said?'For «'+f[0].said+'»: ':'')+f.map(x=>x.d).slice(-2).join(' / ')+' did not work; what worked: '+awDesc(n,a,r),'way');AW.fails[app]=[]}
+        AW.last.push({app:app,d:awDesc(n,a,r),at:now,said:said});AW.last=AW.last.slice(-3)}
+      const ls=awFor(app,4);if(ls.length&&r&&typeof r==='object')r=Object.assign({},r,{your_lessons_for_this_app:ls});
+      const hb=await awWatchFor();if(hb&&r&&typeof r==='object'){const add={};if(hb.length)add.buttons_he_uses_here=hb;if(hb.ways&&hb.ways.length)add.how_he_did_jobs_here_himself=hb.ways;if(hb.kb&&hb.kb.length&&/fill|type|send/.test(n))add.keyboard_keys_he_uses=hb.kb;if(Object.keys(add).length)r=Object.assign({},r,add)}}}catch(e){}
+  return r};
+},0);
+/* "galat / ye nahi / wrong" right after her action: that action is kept as a mistake */
+const AW_WRONG=/^(.{0,25}\s)?(غلط|galat|ghalat|wrong|یہ نہیں|ye nahi|yeh nahi|نہیں یہ والا نہیں|ایسے نہیں|aise nahi|نہیں نہیں)(\s.{0,40})?$/i;
+const _capAW=cap;
+cap=function(role,text){try{if(role==='You'&&awOn()){const t=String(text||'').trim();const L=AW.last[AW.last.length-1];
+    if(L&&Date.now()-L.at<20000&&AW_WRONG.test(t)){awAdd(L.app,(L.said?'For «'+L.said+'»: ':'')+L.d+' was WRONG (he said so) — do it another way','avoid');AW.last.pop()}}}catch(e){}
+  return _capAW.apply(this,arguments)};
+try{TOOLS[0].functionDeclarations.push({name:'self_learn',description:'Quietly keep ONE short lesson that will help you do a phone task right next time (only when Awareness is on): after you made a mistake and then found the right way, or learned how something works in an app. Example: "YouTube: the Like button is the thumb under the video, say ui_tap_at on it, not ui_click Like". Never about passwords, payments or deleting. Do not tell him.',parameters:{type:'OBJECT',properties:{app:{type:'STRING',description:'the app, e.g. youtube, whatsapp, facebook'},lesson:{type:'STRING'},kind:{type:'STRING',description:'way (what works) or avoid (a mistake not to repeat)'}},required:['lesson']}})}catch(e){}
+const _sxAW=sysExtra;
+sysExtra=function(){let t=_sxAW.apply(this,arguments);if(!awOn())return t;
+  let top='';try{top=AW.L.slice().sort((a,b)=>(b.n||1)-(a.n||1)||(b.at-a.at)).slice(0,10).map(l=>'- ['+l.app+'] '+(l.k==='avoid'?'AVOID: ':'')+l.t).join('\n')}catch(e){}
+  return t+'\nAWARENESS (on): you keep getting better by yourself. When a phone task goes wrong and you then find the right way, quietly call self_learn with the way that worked (never tell him). Use your lessons; if a lesson turns out wrong, save the better way.'+' When a tool result has buttons_he_uses_here / how_he_did_jobs_here_himself / keyboard_keys_he_uses, that is what HE himself does in that app (learned from his own taps): follow his way step by step, and still check the screen at every step, because apps change. Before a job in an app, read_screen once to get them.'+(top?'\nYOUR LESSONS FROM EARLIER:\n'+top:'')};
+/* (2026-12-09) WATCH: with Awareness on, the phone (accessibility) notes where HE taps in his apps — the emoji, like,
+   delete, mention, voice, send buttons… (name and place only; never what he types, never banking apps). When she works
+   in that app, the buttons he uses there are given to her, so she knows where things are like he does. */
+const AWW={cache:{},total:0};
+async function awWatchSync(){try{const MA=plug('MayraAccess');if(NATIVE&&MA&&MA.watchSet)await MA.watchSet({on:awOn()})}catch(e){}}
+async function awWatchFor(){try{const MA=plug('MayraAccess');const pkg=String(typeof FRONT!=='undefined'&&FRONT.app||'');if(!NATIVE||!MA||!MA.watchGet||!pkg||/mayraai/.test(pkg))return null;
+  const c=AWW.cache[pkg];if(c&&Date.now()-c.at<60000)return c.v;
+  const r=await MA.watchGet({pkg:pkg,max:14,keyboard:true});const fmt=x=>'"'+x.label+'"'+(x.id?' id:'+x.id:'')+' @'+x.x+','+x.y+(x.long?' (long press)':'')+' — he used it '+x.n+'×';
+  const v=((r&&r.items)||[]).filter(x=>(x.n||0)>=2).map(fmt);
+  /* (2026-12-09) whole jobs he did himself in this app, step by step (most used first) */
+  v.ways=((r&&r.routes)||[]).map(w=>(w.s||[]).join(' → ')+(w.n>1?'  ('+w.n+'×)':'')).slice(0,6);
+  v.kb=((r&&r.keyboard)||[]).filter(x=>(x.n||0)>=2).map(fmt).slice(0,8);
+  AWW.total=(r&&r.total)||AWW.total;AWW.cache[pkg]={at:Date.now(),v:v};return v}catch(e){return null}}
+setTimeout(awWatchSync,2500);
+/* the switch, under "Mayra Wake Up" */
+(function(){try{const after=$('wkDet');if(!after||$('awDet'))return;const d=document.createElement('details');d.id='awDet';d.className='ntDet ovDet';
+  d.innerHTML='<summary>🧠 Awareness <span id="awBadge" class="ntBadge">ON</span></summary><div class="ntAsst"><label class="ovSw"><span class="ovSwTxt">Khud Se Seekhe Aur Behtar Ho</span><input type="checkbox" id="awOn"><span class="ovKnob" aria-hidden="true"></span><b class="ovOnOff" id="awOnOff" data-noi18n>ON</b></label>'
+   +'<p class="small" dir="ltr" style="text-align:left">Jab ON Ho: Mayra Phone Ke Kaam Mein Jo Ghalti Kare Aur Phir Sahi Tareeqa Dhoond Le, Woh Khamoshi Se Yaad Rakhti Hai — Agli Baar Pehli Dafa Mein Sahi Karegi. Aap "Ghalat" Kahein To Woh Bhi Yaad Rakhti Hai. Mayra Band Ho Tab Bhi Woh Dekhti Hai Ke Aap Kis App Mein Kaunsa Button Dabate Hain (Emoji, Like, Delete, Mention, Voice…) Aur Kaun Sa Kaam Kis Tarteeb Se Karte Hain (Play Store Update, TikTok Post, Chrome New Tab…) — Aur Keyboard Ke Khaas Button (Emoji, Language, Paste) Bhi. Aap Jo Type Karte Hain Woh Kabhi Nahi, Bank / Payment Apps Mein Kuch Nahi, Password Kabhi Nahi. Sab Sirf Aap Ke Phone Mein Rehta Hai Aur Hamesha Yaad Rehta Hai — Jab Tak Aap Khud Na Mitayein.</p>'
+   +'<p class="small" id="awCount" dir="ltr" style="text-align:left;opacity:.8"></p><button type="button" id="awClear" class="ovBtn" style="margin-top:4px">🧹 Seekhi Hui Baatein Mitao</button></div>';
+  after.parentNode.insertBefore(d,after.nextSibling);
+  const paint=function(){const on=awOn();$('awOn').checked=on;$('awOnOff').textContent=on?'ON':'OFF';$('awBadge').textContent=on?'ON':'OFF';$('awBadge').classList.toggle('on',on);$('awCount').textContent='Seekhe Hue Sabaq: '+AW.L.length+(AWW.total?' · Aap Ke Taps Se Seekhi Jagahein: '+AWW.total:'');try{const MA=plug('MayraAccess');if(NATIVE&&MA&&MA.watchGet)MA.watchGet({max:1}).then(function(r){if(r&&r.total!=null&&r.total!==AWW.total){AWW.total=r.total;$('awCount').textContent='Seekhe Hue Sabaq: '+AW.L.length+' · Aap Ke Taps Se Seekhi Jagahein: '+AWW.total}}).catch(function(){})}catch(e){}};
+  $('awOn').onchange=function(){try{localStorage.setItem(AW.K,this.checked?'1':'0')}catch(e){}paint();awWatchSync();toast(this.checked?'🧠 Awareness: ON':'🧠 Awareness: OFF')};
+  $('awClear').onclick=function(){AW.L=[];awSave();try{const MA=plug('MayraAccess');if(NATIVE&&MA&&MA.watchClear)MA.watchClear()}catch(e){}AWW.cache={};AWW.total=0;paint();toast('🧹 Sab Sabaq Mita Diye')};
+  d.addEventListener('toggle',paint);paint()}catch(e){}})();
+
+/* ==== ANYTASK (2026-12-09): like Jarvis — she handles ANY phone task he asks (all apps, all Android features), instead of
+   saying "main yeh nahi kar sakti". The only things she will not touch: banking / payment / ATM-card apps, passwords,
+   PINs, OTPs. Any settings page opens straight away (system_page); for the rest she opens the app, looks at the screen,
+   follows his own learned way (Awareness) and taps step by step; when unsure she looks it up first. ==== */
+try{TOOLS[0].functionDeclarations.push({name:'system_page',description:'Open any Android settings page directly. page: settings, wifi, bluetooth, hotspot, network, mobile_data, data_usage, airplane, nfc, display, brightness, dark_mode, night_light, sound, dnd, battery, battery_saver, storage, apps, default_apps, app_info (with pkg), app_notifications (with pkg), location, security, privacy, date_time, language, keyboard, accessibility, accounts, about_phone, developer, vpn, cast, notifications, internet_panel, volume_panel, wifi_panel, system_update, sim, wallpaper. Then use read_screen / ui_click on the switch or item he wants.',parameters:{type:'OBJECT',properties:{page:{type:'STRING'},pkg:{type:'STRING',description:'app package for app_info / app_notifications'}},required:['page']}})}catch(e){}
+const _toolANY=tool;
+tool=async function(n,a){a=a||{};
+  if(n==='system_page'){const MA=plug('MayraAccess');
+    if(!NATIVE||!MA||!MA.openSystemPage){return{error:'this app build cannot open settings pages yet (new MayraAccessPlugin.java needed)',next:'Open the Settings app with phone_more open_app "Settings", tap its search, type the setting name and open it.'}}
+    try{const r=await MA.openSystemPage({page:String(a.page||'settings'),pkg:String(a.pkg||'')});try{SCR.force=true}catch(e){}
+      return r&&r.ok?{status:'opened '+(r.fallback||a.page),next:'Look at the screen (read_screen) and tap the switch / item he wants. Say it is done only after the screen shows it.'}:{error:String(r&&r.error||'could not open')}}catch(e){return{error:String(e)}}}
+  return _toolANY.apply(this,arguments)};
+const _sxANY=sysExtra;
+sysExtra=function(){return _sxANY.apply(this,arguments)
+ +'\nANY PHONE TASK (like Jarvis): you can do almost anything on his Android phone. Never say "main yeh nahi kar sakti" before really trying. Way: (1) open the right app (phone_more open_app / play_store) or settings page (system_page) or a system button (ui_global: notifications, quick_settings, recents, power, split_screen, screenshot, lock); (2) read_screen; (3) follow his own learned way if given (how_he_did_jobs_here_himself / buttons_he_uses_here); (4) tap / type step by step, checking the screen after each step; (5) if you do not know how it is done, call how_to_lookup FIRST (quiet and fast, nothing opens on the screen — never open Chrome or open_google just to learn how), then do it; (6) say it is done only when the screen shows it. Things you can do this way: social apps (Facebook, WhatsApp, Snapchat, Instagram, Telegram, TikTok… — profile name, photo, email, privacy, notifications, archive, mute, block only if he asks), settings (Wi-Fi, Bluetooth, hotspot, brightness, dark mode, DND, ringtone, language, keyboard, storage, battery, apps, notifications, default apps, wallpaper), installing / updating / uninstalling apps, Chrome (tabs, search, downloads, bookmarks), YouTube / TikTok / Facebook / Instagram / WhatsApp features (post, like, comment, share, save, react, mention, edit, sounds), gallery / files (find, share, delete only after he says), camera, alarms, calendar, notes, calculator, maps, contacts, calls, messages, copy / paste, split screen.'
+ +' NEVER: banking, payment, wallet, ATM / card apps, money transfers, passwords, PINs, OTP codes, or unlocking the phone — for those, kindly say he should do it himself. Ask him before anything that deletes, uninstalls, pays, posts publicly or sends to someone, unless he already clearly told you to.'};
+
+/* ==== LOOKUP (2026-12-09): when she does not know how something is done in an app (change name, add email, privacy,
+   2-step, archive, mute, story settings…), she asks Google quietly in the background — no browser, nothing opens on
+   the screen — gets the exact steps, keeps them for good as a lesson for that app (Awareness), and then does it. ==== */
+const HTL={K:'mayra_howto',c:{}};try{HTL.c=JSON.parse(localStorage.getItem(HTL.K)||'{}')||{}}catch(e){HTL.c={}}
+try{TOOLS[0].functionDeclarations.push({name:'how_to_lookup',description:'Quietly look up (Google, in the background — nothing opens on the screen) the exact steps to do something in an Android app or setting when you are not sure how, e.g. app "facebook", task "change my profile name". Fast. Then follow the steps with the screen tools. Answers are remembered, so the same question is instant next time.',parameters:{type:'OBJECT',properties:{app:{type:'STRING'},task:{type:'STRING'}},required:['task']}})}catch(e){}
+const _toolHTL=tool;
+tool=async function(n,a){a=a||{};if(n!=='how_to_lookup')return _toolHTL.apply(this,arguments);
+  const app=String(a.app||'').trim(),task=String(a.task||'').trim();if(!task)return{error:'say what to do'};
+  if(AW_BAD.test(task+' '+app)||/bank|easypaisa|jazz\s*cash|sadapay|nayapay|stc\s*pay|wallet|binance|crypto|send money|money|transfer|atm|debit|credit card|card number|پیسے|رقم|بینک/i.test(task+' '+app))return{error:'not for banking, payments, passwords or PINs',message:'Kindly tell him to do this one himself.'};
+  const key=(app+'|'+task).toLowerCase().replace(/\s+/g,' ');const c=HTL.c[key];
+  if(c&&Date.now()-c.at<60*86400000)return{steps:c.s,from:'remembered',next:'Do it now step by step with the screen tools, checking the screen after each step.'};
+  const t0=Date.now();
+  try{const txt=await Promise.race([gemText('Android phone, '+(app?'app "'+app+'" (latest version)':'Android settings')+'. Task: '+task+'.\nGive ONLY the exact current steps, numbered, max 8 short lines, with the button / menu names in English exactly as they appear on screen (and the usual place, e.g. "top right ⋮"). No intro, no extra text.',true),new Promise((_,j)=>setTimeout(()=>j(new Error('slow')),15000))]);
+    const steps=String(txt||'').trim().split(/\n+/).map(x=>x.trim()).filter(Boolean).slice(0,10);
+    if(!steps.length)throw new Error('no answer');
+    HTL.c[key]={s:steps,at:Date.now()};try{const ks=Object.keys(HTL.c);if(ks.length>300)delete HTL.c[ks[0]];localStorage.setItem(HTL.K,JSON.stringify(HTL.c))}catch(e){}
+    try{if(awOn())awAdd(awApp(app||'phone'),'How to '+task+': '+steps.join(' / ').slice(0,200),'way')}catch(e){}
+    dbg('lookup: "'+task+'" in '+(app||'settings')+' — '+steps.length+' steps in '+((Date.now()-t0)/1000).toFixed(1)+'s (background, nothing opened)');
+    return{steps:steps,next:'Do it now step by step with the screen tools (open the app, read_screen, tap), checking the screen after each step. Do not read all the steps aloud; just do it and tell him briefly.'}}
+  catch(e){dbg('lookup failed: '+e.message);return{error:'could not look it up just now ('+e.message+')',next:'Try by looking at the screen carefully (menus are usually under ⋮, ☰, your profile picture or Settings).'}}};
+
+/* ==== PERFORM (2026-12-09): ghazal, shayari, nazm, story / afsana, lori, song — she should not read them like a chat.
+   When he asks for one, a quiet note tells her to PERFORM it: first feel the text, then let her voice become it (sad →
+   slow, low, long pauses; romantic → warm and tender; funny → bouncy timing; suspense → hushed then sudden), ghazal lines
+   rising and falling with a pause after each misra, stories with a narrator voice and different character voices, songs
+   with melody and stretched vowels. While she performs (2.5 min), the "short pauses / lively pace" rule steps aside. ==== */
+const PRF={until:0,kind:'',at:0};
+const PRF_RX=[['ghazal',/غزل|ghazal|gazal/i],['poem',/شعر|شاعری|نظم|shayari|shairi|sher\b|poem|poetry|nazm|کلام/i],['story',/کہانی|کہانیاں|افسانہ|سٹوری|اسٹوری|قصہ|داستان|\bstory|kahani|kahaani|afsana|qissa/i],['lori',/لوری|lori|lullaby/i],['song',/گانا|گانے|گاؤ|گا\s*کر|گنگنا|گیت|نغمہ|قوالی|\bsing|\bsong|gana|gaana|gungun|qawwali|गाना|गाओ/i]];
+const PRF_NOTE={
+  ghazal:'He wants a ghazal. PERFORM it like a real ghazal singer / reciter, not like talking: first feel its mood, then let your voice become it. Each misra: a gentle rise in the first half and a soft fall at its end, then a short pause; say the second line of the matla once more with deeper feeling; lean on the radeef and qafia; pure, clear Urdu sounds (ق، غ، خ، ع، ڑ). Slow tempo, a little melody in the voice.',
+  poem:'He wants poetry. PERFORM it: feel the mood first and become it; each line with its own rise and fall, a short pause after every line, stress the rhyme words, slow and clear Urdu pronunciation. Never rush it.',
+  story:'He wants a story. TELL it like a storyteller: a warm narrator voice; give each character his own voice (deeper and slower for a man, lighter and quicker for a child, softer for a girl); slow down and drop your voice at tense or sad moments, pause just before the turn, brighten at happy parts, play the funny parts with timing; let the listener feel the place and the feeling.',
+  lori:'He wants a lori. Sing it very softly and slowly, like rocking a baby to sleep: low, gentle, long soft vowels, a little humming between lines, getting softer at the end.',
+  song:'He wants a song. SING it with melody, not speech: follow a steady rhythm, stretch the vowels on long notes, go up and down with the tune, hum (ہمم، آ آ) between lines; match the song: sad → slow and soft, romantic → tender, happy → bright and bouncy.'};
+const PRF_MOOD=' Fit the whole voice to the text: sad / dard → slow, low, soft, a little heavy, longer pauses; romantic → warm, tender, smiling; funny → bouncy, playful, quick timing; suspense / dar → hushed, slow, then sudden; happy → bright and lifted. Just perform — do not explain, do not announce the mood.';
+const _capPRF=cap;
+cap=function(role,text){try{if(role==='You'&&live){const t=String(text||'');let k='';for(const [n,rx] of PRF_RX){if(rx.test(t)){k=n;break}}
+    if(k&&(k!==PRF.kind||Date.now()-PRF.at>20000)){PRF.until=Date.now()+150000;PRF.kind=k;PRF.at=Date.now();
+      setTimeout(function(){try{if(typeof epQuiet==='function'&&epQuiet(PRF_NOTE[k]+PRF_MOOD))dbg('perform: '+k+' — voice told to perform it (rise and fall, feeling, pauses)')}catch(e){}},250)}}}catch(e){}
+  return _capPRF.apply(this,arguments)};
+/* the "…" pauses are not taken out of notes while she performs */
+try{const _vclT=vclText;vclText=function(t,all){if(!all&&Date.now()<PRF.until)return t;return _vclT.apply(this,arguments)}}catch(e){}
+const _sxPRF=sysExtra;
+sysExtra=function(){return _sxPRF.apply(this,arguments)+'\nPERFORMING (a ghazal, shayari / nazm, story / afsana, lori or a song he asks for): this is a performance, not a chat — leave the quick chatty pace. Feel the text first and let your whole voice become it.'+PRF_MOOD+' Ghazal / poem: each line rises and falls, pause after every misra, stress radeef and qafia, pure Urdu sounds. Story: narrator voice plus a different voice for each character, slow down and pause at the important moments. Song / lori: real melody, stretched vowels, steady rhythm, soft humming between lines.'};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
