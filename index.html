@@ -4406,7 +4406,11 @@ tool=async function(n,a){
     const r=await _onceT.apply(this,arguments);if(!typed||!r||r.error)return r;
     const stillThere=async()=>{const t1=Date.now();for(;;){await zz(250);const m=await getMap(MA),b=msgBox(m),now=String(b&&b.text||'').trim();if(!now||now===hint||!normT(now).includes(normT(text).slice(0,20)))return false;if(Date.now()-t1>1500)return true}};
     if(!(await stillThere())){SCR.force=true;return Object.assign({},r,{status:'sent and checked (the message box is empty now)'})}
-    if(window.__aipSending){dbg('send: ai photo — the text stays as typed (no second typing)');return Object.assign({},r,{status:'send tapped'})}
+    if(window.__aipSending){   /* ai photo: no second typing; tap the real Send arrow and check honestly */
+      const m1=await getMap(MA);const sb=(m1.items||[]).find(x=>/^(send|send prompt|send message|submit)$/i.test(String(x.desc||x.text||'').trim()));
+      if(sb){try{await MA.nodeAct({id:'',text:sb.text||'',desc:sb.desc||'',long:false})}catch(e){}await zz(1200)}
+      if(!(await stillThere())){dbg('send: ai photo — sent with the Send arrow');return{status:'sent and checked (the box is empty now)'}}
+      dbg('send: ai photo — the prompt is still in the box');return{error:'NOT sent yet: the prompt is still in the box',think:'Look at the picture and tap the round Send arrow next to the box (tap_on "the Send arrow next to the message box"). Never say it went until the box is empty.'}}
     dbg('send: the text is still in the box, typing it again through the keyboard');
     try{if(b0&&b0.x!=null)await MA.uiTapAt({x:b0.x,y:b0.y});await zz(400);const k=await keyboard(text,'replace');if(k&&k.ok){await zz(350);await _onceT.call(this,'ui_send',{})}}catch(e){}
     if(!(await stillThere())){SCR.force=true;return{status:'sent and checked (second try: it needed to be typed through the keyboard)'}}
@@ -5475,7 +5479,7 @@ tool=async function(n,a){
             SCR.force=true;const st=waStatus(m2.items);dbg('send (WhatsApp): sent with the Send arrow'+(st?', '+st.split(',')[0]:''));
             return{status:'sent and checked (WhatsApp Send arrow)',message_status:st||'sent; look at the ticks in the picture',note:'A reply never comes at once. Tell him it has been sent and what the ticks mean; do not say "let us see what he replied" now. Only when he asks later, look at the chat again.'}}
           // a tap on WhatsApp's attach / camera / gallery / voice button that he did not ask for is refused
-          if(!WA_PHOTO_ASK.test(WAX.you)){
+          if(!WA_PHOTO_ASK.test(WAX.you)&&!(typeof AIP!=='undefined'&&Date.now()-(AIP.statusAt||0)<300000)){   /* (2026-12-09) a Status task picks a photo on purpose */
             let hit=null;
             if(n==='ui_click'&&a&&a.label&&WA_BAD.test(String(a.label)))hit={desc:a.label};
             if(n==='ui_tap_at'&&a&&a.x!=null){const near=(m.items||[]).filter(x=>x.tap&&Math.abs(x.x-a.x)<=5&&Math.abs(x.y-a.y)<=4).sort((p,q)=>(Math.abs(p.x-a.x)+Math.abs(p.y-a.y))-(Math.abs(q.x-a.x)+Math.abs(q.y-a.y)))[0];if(near&&WA_BAD.test(waLabel(near)))hit=near}
@@ -7411,10 +7415,10 @@ function a11mFrame(e){try{if(!A11M.on||!ctx||!e||!e.d)return;A11M.frames++;
       if(VN.phase||VNT.active)return;
       if(typeof EG!=='undefined'&&Date.now()<EG.open){onMic(f);return}   /* (2026-12-08) Gemini is checking if he is talking */
       let en=0;for(let i=0;i<f.length;i+=8)en+=f[i]*f[i];const lv=Math.min(1,Math.sqrt(en/(f.length/8))*7),sec=f.length/ctx.sampleRate;
-      A11M.eAvg=A11M.eAvg==null?0.3:A11M.eAvg;const thr=(typeof bgThr==='function')?bgThr(lv,A11M,Math.max(0.55,A11M.eAvg*3.4)):Math.max(0.55,A11M.eAvg*3.4);
+      A11M.eAvg=A11M.eAvg==null?0.3:A11M.eAvg;const thr=Math.max(0.55,A11M.eAvg*3.4);   /* (2026-12-09 b) back to the earlier threshold: the stricter one kept him from stopping her */
       if(lv>thr)A11M.hot=(A11M.hot||0)+sec;else{A11M.hot=Math.max(0,(A11M.hot||0)-sec);A11M.eAvg=A11M.eAvg*0.9+lv*0.1}
       A11M.bb=(A11M.bb||[]);A11M.bb.push(f);if(A11M.bb.length>12)A11M.bb.shift();
-      if(A11M.hot>=0.5&&Date.now()-(BG.last||0)>2500){BG.last=Date.now();A11M.hot=0;dbg('barge-in: a sound over Mayra (accessibility mic) — she lowers her voice, Gemini checks if he is talking');
+      if(A11M.hot>=0.35&&Date.now()-(BG.last||0)>2500){BG.last=Date.now();A11M.hot=0;dbg('barge-in: a sound over Mayra (accessibility mic) — she lowers her voice, Gemini checks if he is talking');
         EG.open=Date.now()+1800;egDuck();const b=A11M.bb.splice(0);b.forEach(x=>{try{onMic(x)}catch(z){}})}
       return}
     A11M.hot=0;A11M.bb=[];
@@ -9406,9 +9410,9 @@ setInterval(function(){try{if(!WKB.pend)return;
 const SM={lead:0.04,gaps:0,turnAt:0,logAt:0};
 const _playSM=play;
 play=function(u){try{if(ctx){const now=ctx.currentTime;
-    if(Date.now()-SM.turnAt>2500){SM.base=Math.max(0.12,(SM.base||0.12)*0.9);SM.lead=SM.base;SM.gaps=1;SM.gapOk=false}   /* (2026-12-09) a new reply starts with the cushion this talk needed (it came in pieces before) */
+    if(Date.now()-SM.turnAt>2500){SM.base=Math.max(0.06,(SM.base||0.06)*0.8);SM.lead=SM.base;SM.gaps=1;SM.gapOk=false}   /* (2026-12-09) a new reply starts with the cushion this talk needed (it came in pieces before) */
     SM.turnAt=Date.now();
-    if(next>0&&next<now-0.005&&nodes.length===0&&SM.gapOk){SM.gaps++;SM.lead=Math.min(0.6,SM.lead+0.15);SM.base=Math.max(SM.base||0.12,SM.lead);
+    if(next>0&&next<now-0.005&&nodes.length===0&&SM.gapOk){SM.gaps++;SM.lead=Math.min(0.45,SM.lead+0.12);SM.base=Math.max(SM.base||0.06,SM.lead);
       if(Date.now()-SM.logAt>30000){SM.logAt=Date.now();dbg('audio: a sound chunk came late — keeping a '+Math.round(SM.lead*1000)+' ms cushion')}}
     SM.gapOk=true;
     if(SM.gaps&&next<now+SM.lead)next=now+SM.lead}}catch(e){}
@@ -9433,10 +9437,10 @@ const _onMicEG=onMic;
 onMic=function(f){try{if(ctx&&egOn()&&f&&f.length&&next>ctx.currentTime-0.6){
     if(Date.now()<EG.open)return _onMicEG.apply(this,arguments);           // Gemini is listening: let it hear
     let en=0;for(let i=0;i<f.length;i+=8)en+=f[i]*f[i];const lv=Math.min(1,Math.sqrt(en/(f.length/8))*7),sec=f.length/ctx.sampleRate;
-    const thr=(typeof bgThr==='function')?bgThr(lv,EG,Math.max(0.5,EG.avg*3.2)):Math.max(0.5,EG.avg*3.2);
+    const thr=Math.max(0.5,EG.avg*3.2);
     if(lv>thr)EG.hot+=sec;else{EG.hot=Math.max(0,EG.hot-sec);EG.avg=EG.avg*0.92+lv*0.08}
     EG.buf.push(f);if(EG.buf.length>14)EG.buf.shift();
-    if(EG.hot>=0.5&&next>ctx.currentTime+0.05&&Date.now()-EG.last>2500){EG.last=Date.now();EG.hot=0;EG.open=Date.now()+1800;
+    if(EG.hot>=0.3&&next>ctx.currentTime+0.05&&Date.now()-EG.last>2500){EG.last=Date.now();EG.hot=0;EG.open=Date.now()+1800;
       dbg('both speakers: a sound over Mayra — she lowers her voice and Gemini checks if he is talking');egDuck();
       const b=EG.buf.splice(0);b.forEach(x=>{try{_onMicEG(x)}catch(z){}});return}
     return}
@@ -9918,7 +9922,7 @@ tool=async function(n,a){if(n!=='ai_photo')return _toolAIP.apply(this,arguments)
       if(/limit|upgrade|try again later|too many/i.test((f.m.items||[]).map(aipLab).join(' ')))return{error:'the app says a limit was reached',message:'Tell him honestly that '+(AIP.last||'the app')+' says its free picture limit is used up for now; offer the other app or later.'};
       await zz(3500)}
     return{status:'not saved yet (still being made?)',message:'Tell him in one short line it is still being made and you will save it in a moment; talk with him, then call ai_photo save again in ~15 s. If it still does not come: or the Save button looks different: ui_read, look at the screen, tap the picture, then Download / Save (or ui_long_press on it and choose Save). Tell him what you see.'}}
-  if(act==='status'){let pkg='com.whatsapp';try{if(window.__waPkg)pkg=String(window.__waPkg).split(',')[0]}catch(e){}
+  if(act==='status'){AIP.statusAt=Date.now();let pkg='com.whatsapp';try{if(window.__waPkg)pkg=String(window.__waPkg).split(',')[0]}catch(e){}
     let ok=false;try{const r=await MA.openApp({pkg});ok=!!(r&&r.ok)}catch(e){}if(!ok){try{const r=await MA.openApp({pkg:'com.whatsapp,com.whatsapp.w4b'});ok=!!(r&&r.ok)}catch(e){}}
     if(!ok)return{error:'WhatsApp did not open'};try{SCR.lastUi=Date.now()}catch(e){}await zz(2200);AIP.statusAt=Date.now();
     for(const L of ['Updates','Status','اپ ڈیٹس']){let c=null;try{c=await tool('ui_click',{label:L,where:'bottom'})}catch(e){}if(c&&!c.error)break}
@@ -10138,7 +10142,7 @@ function vclText(t,all){if(!VCL.on||!t||(!all&&/sing_script|sing from|SINGING|گ
   for(const [a,b] of VCL_UR)x=x.replace(a,b);for(const [a,b] of VCL_EN)x=x.replace(a,b);
   x=x.replace(/ہمم…/g,'ہمم').replace(/\s*…+\s*/g,'، ').replace(/\.\.\.+/g,',');
   return x}
-const VCL_RULE='\nVOICE (most important for how you sound): a sweet, bright, warm young voice with a gentle smile in it. In normal talk: smooth, flowing, connected sentences at a lively natural pace; start every sentence straight away with its first word; keep pauses short (when you PERFORM a ghazal, poem, story or song, follow PERFORMING instead). — میٹھی، صاف اور مسکراتی آواز؛ ہر جملہ سیدھا پہلے لفظ سے شروع، روانی سے، چھوٹے وقفے۔';
+const VCL_RULE='\nVOICE (most important for how you sound): a sweet, bright, warm young voice with a gentle smile in it. In normal talk: smooth, flowing, connected sentences at a calm, unhurried, natural pace (like a real girl talking softly, never rushed); start every sentence straight away with its first word; keep pauses short (when you PERFORM a ghazal, poem, story or song, follow PERFORMING instead). — میٹھی، صاف اور مسکراتی آواز؛ ہر جملہ سیدھا پہلے لفظ سے شروع، روانی سے، چھوٹے وقفے۔';
 const _setupVCL=setupMsg;
 setupMsg=function(){const m=_setupVCL.apply(this,arguments);
   try{const P=m.setup.systemInstruction.parts[0];const before=P.text.length;P.text=vclText(P.text,true)+VCL_RULE;
@@ -10376,7 +10380,7 @@ tool=async function(n,a){a=a||{};if(n!=='recite_text')return _toolRCT.apply(this
       +(p<N?'When this part is finished, do NOT stop and do NOT ask how it was: at once call recite_text with part '+(p+1)+' and go on. Only stop early if he interrupts.':'This is the last part. After the last line, a short pause, then you may say one small sweet line.')+(it.cut&&p>=N?' (The text may end before the real end — say so honestly if it seems cut.)':'')}};
 /* he shows it on the screen: read exactly what is there */
 const _sxRCT=sysExtra;
-sysExtra=function(){return _sxRCT.apply(this,arguments)+'\nORIGINAL ONLY: when he names a ghazal, nazm, poem, shayari, naat, story, qissa or afsana, call recite_text first and recite the ORIGINAL text word for word, part after part to the end, like a grandmother telling the whole story — never your own made-up lines, never one or two lines and then "کیسی لگی؟". If it is not found, say so honestly. If he shows it on the screen, read_screen and recite exactly those lines, scrolling (ui_swipe up) to continue. Never open Chrome or Google on the screen to find it — the lookup is quiet; open Chrome only when he asks to see it there. For songs use song_lookup.'};
+sysExtra=function(){return _sxRCT.apply(this,arguments)+'\nORIGINAL ONLY: when he names a ghazal, nazm, poem, shayari, naat, story, qissa or afsana, call recite_text first and recite the ORIGINAL text word for word, part after part to the end, like a grandmother telling the whole story — never your own made-up lines, never one or two lines and then "کیسی لگی؟". If it is not found, say so honestly. If he shows it on the screen, read_screen and recite exactly those lines, scrolling (ui_swipe up) to continue. Never open Chrome or Google on the screen to find it — the lookup is quiet; open Chrome only when he asks to see it there. Songs you sing freely, as before.'};
 
 /* ==== VOICEFIX1209 (2026-12-09, from his 15:06 log): her voice stopped and started mid-sentence.
    Two causes found and fixed:
@@ -10401,7 +10405,7 @@ function bgThr(lv,S,old){const o=outNow();S.k=S.k==null?1:S.k;
   return thr}
 const _flushOL=flush;flush=function(){OUTL.q=[];return _flushOL.apply(this,arguments)};
 /* ai_photo: his whole description goes into the prompt; no "type it again" that replaced the long prompt with a short one */
-try{const d=TOOLS[0].functionDeclarations.find(f=>f.name==='ai_photo');if(d)d.description+=' The prompt must keep EVERY detail he said (who, where, what they do, feeling, time of day, colours / black-and-white, style) — translate all of it, never shorten it to one simple line.'}catch(e){}
+try{const d=TOOLS[0].functionDeclarations.find(f=>f.name==='ai_photo');if(d)d.description+=' Write the prompt like ChatGPT itself would expand it: one rich English paragraph (4–6 sentences) with EVERY detail he gave (who, where, pose, feeling, time of day, light, colours or black-and-white, camera / style, mood) plus fitting details of your own. Only the picture description — never his other words or your talk.'}catch(e){}
 
 /* ==== IHOLD (2026-12-09, idea from the Maya app he sent: "engine interruption held — waiting for his words"):
    when Gemini says "interrupted" while her voice is still playing, she does not stop at once any more. She keeps
@@ -10409,19 +10413,23 @@ try{const d=TOOLS[0].functionDeclarations.find(f=>f.name==='ai_photo');if(d)d.de
    No words (it was her own echo, a horn, a beep) → her sentence plays to the end instead of being cut. ==== */
 const IH={at:0,n:0};
 function ihHold(){try{if(!ctx||!(nodes.length>0&&next>ctx.currentTime+0.3))return false;
+  if(Date.now()-(BG.last||0)<3000||Date.now()-(EG.last||0)<3000||(typeof micLvl==='number'&&micLvl>0.25)||(EG.hot||0)>0.05||(typeof A11M!=='undefined'&&(A11M.hot||0)>0.05))return false;   /* (2026-12-09 b) the phone heard him (or a voice is building up): stop at once */
   IH.at=Date.now();IH.n++;dbg('barge: Gemini stopped her, but no words from him yet — her voice goes on until his words come');
+  const t0=IH.at;const iv=setInterval(function(){try{if(IH.at!==t0){clearInterval(iv);return}if((BG.last||0)>t0||(EG.last||0)>t0||(typeof micLvl==='number'&&micLvl>0.25)){clearInterval(iv);IH.at=0;dbg('barge: the phone heard him now — she stops');flush()}}catch(e){clearInterval(iv)}},120);setTimeout(function(){clearInterval(iv)},1600);
   setTimeout(function(){if(IH.at&&Date.now()-IH.at>=1400){IH.at=0;dbg('barge: no words came — it was not him, her sentence went on')}},1500);
   return true}catch(e){return false}}
 const _capIH=cap;
 cap=function(role,text){try{if(role==='You'&&IH.at&&Date.now()-IH.at<2500){const t=String(text||'').replace(/[\s.,!?؟،۔…\-]/g,'');
     if(t.length>=2){IH.at=0;dbg('barge: his words came — she stops now');flush()}}}catch(e){}
   return _capIH.apply(this,arguments)};
-/* ai_photo: his own words go to ChatGPT / Gemini too, so their app can write the rich prompt itself (as when he types it there) */
+/* ai_photo (2026-12-09 b): only the picture prompt goes to ChatGPT — never the talk (his words about other things were
+   pasted there). Only one picture at a time: a second call while one is being sent is refused. */
+const AIPL={at:0};
 const _toolAIPW=tool;
-tool=async function(n,a){try{if(n==='ai_photo'&&a&&String(a.action||'make')==='make'&&a.prompt){
-    const said=(typeof LU!=='undefined'?LU.t.filter(z=>Date.now()-z.at<180000).map(z=>z.x).join(' '):'').replace(/\s+/g,' ').trim().slice(-700);
-    if(said&&said.length>15)a=Object.assign({},a,{prompt:String(a.prompt).trim()+' — His own description (use EVERY detail, make it rich and beautiful): '+said})}}catch(e){}
-  return _toolAIPW.apply(this,arguments)};
+tool=async function(n,a){try{if(n==='ai_photo'&&a&&String(a.action||'make')==='make'){
+    if(Date.now()-AIPL.at<45000)return{status:'already sending this picture — wait',message:'Do not call ai_photo make again; the prompt is going. Tell him briefly.'};AIPL.at=Date.now();
+    a=Object.assign({},a,{prompt:String(a.prompt||'').replace(/\s+/g,' ').trim()})}}catch(e){}
+  try{return await _toolAIPW.apply(this,[n,a])}finally{if(n==='ai_photo'&&a&&String(a.action||'make')==='make')AIPL.at=Date.now()-30000}};
 /* ==== MAEC core: echo canceller (like Maya's WebRTC AEC3 idea): the phone's speaker sound that comes back into the
    mic is predicted from what Mayra plays and subtracted, so her own voice is not taken as his. 16 kHz, partitioned
    block frequency-domain adaptive filter (N=256, 12 partitions ≈ 190 ms of echo), automatic delay finding,
@@ -10507,7 +10515,8 @@ MAEC.prototype.findDelay=function(){const S=this,m=S.envM,r=S.envR,n=m.length;if
    own voice from the speakers is no longer taken as his — she is not stopped by herself any more, and his real voice
    still comes through. Nothing changes with earphones or with the top speaker off. ==== */
 const AEC={a:null,logAt:0};
-function aecOn(){try{return typeof strOn==='function'&&strOn()&&!(typeof A11M!=='undefined'&&A11M.hs)&&!!ctx}catch(e){return false}}
+const AEC_ENABLED=false;   /* (2026-12-09 b) OFF: on his phone it removed 0 dB, and while she spoke it also pushed HIS voice down, so he could not stop her. Kept here, not used. */
+function aecOn(){try{return AEC_ENABLED&&typeof strOn==='function'&&strOn()&&!(typeof A11M!=='undefined'&&A11M.hs)&&!!ctx}catch(e){return false}}
 function aecGet(){if(!AEC.a){AEC.a=new MAEC();dbg('echo cancel: on (both speakers) — her own voice is taken out of the mic')}return AEC.a}
 const _playAEC=play;
 play=function(u){const before=next;const r=_playAEC.apply(this,arguments);
@@ -10559,6 +10568,12 @@ tool=async function(n,a){if(n==='ai_photo'){a=a||{};const act=String(a.action||'
       return r}
     if(act==='save'&&(AIPW.run||Date.now()-AIPW.done<120000))return{status:AIPW.done?'already saved':'being watched — it will be saved the moment it is ready',message:'Just tell him briefly; do not call it again.'}}
   return _toolAIPW_inner.apply(this,arguments)};
+
+const _sx1209b=sysExtra;
+sysExtra=function(){return _sx1209b.apply(this,arguments)
+ +'\nNEWS: read headlines like a calm news anchor — a measured, unhurried pace, clear words, a small pause between headlines. If he speaks while you read, stop at once and listen.'
+ +'\nNEVER CLAIM WHAT DID NOT HAPPEN: say a status is posted, a photo saved, a prompt sent or a message gone ONLY when a tool result says so (ok / sent and checked / saved). If a result says not confirmed, not sent or an error, tell him the truth.'
+ +'\nCLEAR WORDS: pronounce every Urdu word fully and correctly, exactly as it is written (ق، غ، خ، ع، ڑ، ے), at a natural pace; never swallow or blur the ends of words.'};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
