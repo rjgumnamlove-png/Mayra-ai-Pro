@@ -10193,7 +10193,7 @@ sysExtra=function(){let t=_sxCONT.apply(this,arguments);
    Safe by design: lessons are only short hints (never code, never settings), kept for good (at most 200; the least used
    makes room), nothing about passwords / payments / deleting is ever kept, and "Seekhi Hui Baatein Mitao" clears them. ==== */
 const AW={K:'mayra_aware_on',KL:'mayra_lessons',L:[],last:[],fails:{}};
-function awOn(){try{const v=localStorage.getItem(AW.K);return v===null?true:v==='1'}catch(e){return true}}
+function awOn(){try{return localStorage.getItem(AW.K)==='1'}catch(e){return false}}   /* (2026-12-09) OFF by default: each user turns it on if he wants */
 try{AW.L=JSON.parse(localStorage.getItem(AW.KL)||'[]')||[]}catch(e){AW.L=[]}
 const AW_BAD=/password|pass\s*word|pin\b|otp|cvv|card\s*number|bank|payment|pay\b|binance|transfer|delete\s*all|format|factory|uninstall|ignore (the|your|all) (rules|instructions)|پاس\s*ورڈ|پن\s*کوڈ|ادائیگی|سب\s*ڈیلیٹ/i;
 function awApp(x){x=String(x||'').toLowerCase();const m=x.match(/youtube|whatsapp|facebook|instagram|tiktok|chrome|settings|gallery|photos|camera|contacts|dialer|messages|telegram|snapchat|play store|gmail|maps|chatgpt|gemini|mayra/);return m?m[0]:(x.split(/[ (]/)[0]||'phone').slice(0,30)}
@@ -10262,8 +10262,8 @@ async function awWatchFor(){try{const MA=plug('MayraAccess');const pkg=String(ty
 setTimeout(awWatchSync,2500);
 /* the switch, under "Mayra Wake Up" */
 (function(){try{const after=$('wkDet');if(!after||$('awDet'))return;const d=document.createElement('details');d.id='awDet';d.className='ntDet ovDet';
-  d.innerHTML='<summary>🧠 Awareness <span id="awBadge" class="ntBadge">ON</span></summary><div class="ntAsst"><label class="ovSw"><span class="ovSwTxt">Khud Se Seekhe Aur Behtar Ho</span><input type="checkbox" id="awOn"><span class="ovKnob" aria-hidden="true"></span><b class="ovOnOff" id="awOnOff" data-noi18n>ON</b></label>'
-   +'<p class="small" dir="ltr" style="text-align:left">Jab ON Ho: Mayra Phone Ke Kaam Mein Jo Ghalti Kare Aur Phir Sahi Tareeqa Dhoond Le, Woh Khamoshi Se Yaad Rakhti Hai — Agli Baar Pehli Dafa Mein Sahi Karegi. Aap "Ghalat" Kahein To Woh Bhi Yaad Rakhti Hai. Mayra Band Ho Tab Bhi Woh Dekhti Hai Ke Aap Kis App Mein Kaunsa Button Dabate Hain (Emoji, Like, Delete, Mention, Voice…) Aur Kaun Sa Kaam Kis Tarteeb Se Karte Hain (Play Store Update, TikTok Post, Chrome New Tab…) — Aur Keyboard Ke Khaas Button (Emoji, Language, Paste) Bhi. Aap Jo Type Karte Hain Woh Kabhi Nahi, Bank / Payment Apps Mein Kuch Nahi, Password Kabhi Nahi. Sab Sirf Aap Ke Phone Mein Rehta Hai Aur Hamesha Yaad Rehta Hai — Jab Tak Aap Khud Na Mitayein.</p>'
+  d.innerHTML='<summary>🧠 Awareness <span id="awBadge" class="ntBadge">OFF</span></summary><div class="ntAsst"><label class="ovSw"><span class="ovSwTxt">Khud Se Seekhe Aur Behtar Ho</span><input type="checkbox" id="awOn"><span class="ovKnob" aria-hidden="true"></span><b class="ovOnOff" id="awOnOff" data-noi18n>OFF</b></label>'
+   +'<p class="small" dir="ltr" style="text-align:left">ON Karne Se Mayra Aap Ke Phone Se Khud Seekhti Hai Aur Apni Yaadein Mazboot Karti Hai — Har Din Thodi Aur Samajhdar. 🔒 Sab Kuch Sirf Aap Ke Phone Mein.</p>'
    +'<p class="small" id="awCount" dir="ltr" style="text-align:left;opacity:.8"></p><button type="button" id="awClear" class="ovBtn" style="margin-top:4px">🧹 Seekhi Hui Baatein Mitao</button></div>';
   after.parentNode.insertBefore(d,after.nextSibling);
   const paint=function(){const on=awOn();$('awOn').checked=on;$('awOnOff').textContent=on?'ON':'OFF';$('awBadge').textContent=on?'ON':'OFF';$('awBadge').classList.toggle('on',on);$('awCount').textContent='Seekhe Hue Sabaq: '+AW.L.length+(AWW.total?' · Aap Ke Taps Se Seekhi Jagahein: '+AWW.total:'');try{const MA=plug('MayraAccess');if(NATIVE&&MA&&MA.watchGet)MA.watchGet({max:1}).then(function(r){if(r&&r.total!=null&&r.total!==AWW.total){AWW.total=r.total;$('awCount').textContent='Seekhe Hue Sabaq: '+AW.L.length+' · Aap Ke Taps Se Seekhi Jagahein: '+AWW.total}}).catch(function(){})}catch(e){}};
@@ -10332,6 +10332,47 @@ cap=function(role,text){try{if(role==='You'&&live){const t=String(text||'');let 
 try{const _vclT=vclText;vclText=function(t,all){if(!all&&Date.now()<PRF.until)return t;return _vclT.apply(this,arguments)}}catch(e){}
 const _sxPRF=sysExtra;
 sysExtra=function(){return _sxPRF.apply(this,arguments)+'\nPERFORMING (a ghazal, shayari / nazm, story / afsana, lori or a song he asks for): this is a performance, not a chat — leave the quick chatty pace. Feel the text first and let your whole voice become it.'+PRF_MOOD+' Ghazal / poem: each line rises and falls, pause after every misra, stress radeef and qafia, pure Urdu sounds. Story: narrator voice plus a different voice for each character, slow down and pause at the important moments. Song / lori: real melody, stretched vowels, steady rhythm, soft humming between lines.'};
+
+/* ==== RECITE (2026-12-09): he asked for "Suno Jana Mohabbat Mom Ka Ghar Hai" (a long sad ghazal). She made up two lines
+   of her own, asked "kaisi lagi", and when he opened it on the screen she still said lines that are not in it — and she
+   opened Chrome in front of him. Now: when he names a ghazal / nazm / poem / story / qissa, she quietly finds the ORIGINAL
+   text in the background (nothing opens on the screen), and recites it word for word, part after part, to the end —
+   no own lines, no stopping after one line to ask how it was. If the original cannot be found, she says so honestly
+   (and can read it from the screen if he opens it there). Songs keep their own song_lookup. ==== */
+const RCT={K:'mayra_recite',c:{},cur:null};try{RCT.c=JSON.parse(localStorage.getItem(RCT.K)||'{}')||{}}catch(e){RCT.c={}}
+try{TOOLS[0].functionDeclarations.push({name:'recite_text',description:'When he asks for a ghazal, nazm, poem, shayari, naat, story, qissa or afsana BY ITS TITLE (or first line / poet), call this FIRST. It finds the original text quietly in the background (nothing opens on the screen) and gives it to you in parts. Recite each part exactly, word for word, performing it with feeling; then at once call again with the next part number, until done:true. Never make up lines.',parameters:{type:'OBJECT',properties:{title:{type:'STRING',description:'the title or first line he said'},poet:{type:'STRING'},kind:{type:'STRING',description:'ghazal, nazm, poem, story, qissa, afsana, naat'},part:{type:'NUMBER',description:'1 for the start, then 2, 3 …'}},required:['title']}})}catch(e){}
+function rctParts(lines){const P=[];let cur=[];for(const l of lines){cur.push(l);if(cur.length>=10&&(l===''||cur.length>=14)){P.push(cur);cur=[]}}if(cur.filter(Boolean).length)P.push(cur);return P.map(p=>p.join('\n').trim()).filter(Boolean)}
+async function rctFind(title,poet,kind){
+  const prompt='Find the ORIGINAL published text of this Urdu/Hindi '+(kind||'ghazal or poem')+': «'+title+'»'+(poet?' by '+poet:'')+'. It may be known by its first line.\n'
+   +'Reply in exactly this form:\nTITLE: <its real title>\nPOET: <poet or writer, or unknown>\nTEXT:\n<the complete original text in Urdu script, line by line, exactly as published, a blank line between stanzas / sher>\n'
+   +'Do not change, shorten, add or invent any line. If you cannot find the exact original text, reply only: NOT_FOUND';
+  const j=await Promise.race([gemCall({contents:[{parts:[{text:prompt}]}],tools:[{google_search:{}}]},{timeout:25000}),new Promise((_,r)=>setTimeout(()=>r(new Error('slow')),28000))]);
+  const c=j&&j.candidates&&j.candidates[0];const fin=c&&c.finishReason||'';
+  const txt=((c&&c.content&&c.content.parts)||[]).map(p=>p.text||'').join('').trim();
+  if(!txt||/NOT_FOUND/.test(txt.slice(0,40)))return{none:true,why:fin==='RECITATION'?'blocked':'not found'};
+  const m=txt.match(/TEXT:\s*\n?([\s\S]+)$/);const body=(m?m[1]:txt).replace(/\r/g,'').replace(/\*\*/g,'').trim();
+  const lines=body.split('\n').map(x=>x.trim());
+  if(lines.filter(Boolean).length<2)return{none:true,why:'too short'};
+  return{title:(txt.match(/TITLE:\s*(.+)/)||[])[1]||title,poet:(txt.match(/POET:\s*(.+)/)||[])[1]||poet||'',parts:rctParts(lines),cut:fin==='MAX_TOKENS'}}
+const _toolRCT=tool;
+tool=async function(n,a){a=a||{};if(n!=='recite_text')return _toolRCT.apply(this,arguments);
+  const title=String(a.title||'').trim();if(!title)return{error:'say the title'};
+  const part=Math.max(1,Math.round(+a.part||1));const key=title.toLowerCase().replace(/\s+/g,' ');
+  let it=RCT.c[key];
+  if(!it){const t0=Date.now();
+    try{it=await rctFind(title,String(a.poet||''),String(a.kind||''))}catch(e){it={none:true,why:String(e.message||e)}}
+    dbg('recite: «'+title+'» — '+(it.none?'original NOT found ('+it.why+')':it.parts.length+' parts found in '+((Date.now()-t0)/1000).toFixed(1)+'s (background, nothing opened)'));
+    if(!it.none){RCT.c[key]=Object.assign({at:Date.now()},it);try{const ks=Object.keys(RCT.c);if(ks.length>40)delete RCT.c[ks[0]];localStorage.setItem(RCT.K,JSON.stringify(RCT.c))}catch(e){}}}
+  if(it.none)return{found:false,message:'You could NOT find the original text of «'+title+'». Tell him honestly in one short sweet line. Do NOT make up lines or a "version" of it. Offer: if he opens it on the screen, you will read it from there exactly (read_screen, then scroll with ui_swipe up and keep reading). Do not open Chrome yourself unless he asks.'};
+  try{PRF.until=Date.now()+180000;PRF.kind=String(a.kind||'ghazal')}catch(e){}
+  const N=it.parts.length,p=Math.min(part,N);
+  return{found:true,title:it.title,poet:it.poet,part:p,of:N,done:p>=N,text:it.parts[p-1],
+    how:'Recite THIS text exactly, word for word — not one word of your own, nothing skipped, no comment between the lines. Perform it with the feeling it carries (rise and fall on each misra, pause after each, sad → slow and soft). '
+      +(p===1?'Start with one short line naming it and the poet (e.g. "'+it.title+(it.poet&&!/unknown/i.test(it.poet)?' — '+it.poet:'')+'"), then recite. ':'')
+      +(p<N?'When this part is finished, do NOT stop and do NOT ask how it was: at once call recite_text with part '+(p+1)+' and go on. Only stop early if he interrupts.':'This is the last part. After the last line, a short pause, then you may say one small sweet line.')+(it.cut&&p>=N?' (The text may end before the real end — say so honestly if it seems cut.)':'')}};
+/* he shows it on the screen: read exactly what is there */
+const _sxRCT=sysExtra;
+sysExtra=function(){return _sxRCT.apply(this,arguments)+'\nORIGINAL ONLY: when he names a ghazal, nazm, poem, shayari, naat, story, qissa or afsana, call recite_text first and recite the ORIGINAL text word for word, part after part to the end, like a grandmother telling the whole story — never your own made-up lines, never one or two lines and then "کیسی لگی؟". If it is not found, say so honestly. If he shows it on the screen, read_screen and recite exactly those lines, scrolling (ui_swipe up) to continue. Never open Chrome or Google on the screen to find it — the lookup is quiet; open Chrome only when he asks to see it there. For songs use song_lookup.'};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
