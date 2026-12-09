@@ -399,7 +399,7 @@ async function handle(d){
     try{await Promise.race([startMic(),new Promise(function(_,rej){setTimeout(function(){rej(new Error('مائیک کی اجازت کا جواب نہیں آیا · microphone permission timed out'))},12000)})])}catch(e){err('مائیک شروع نہیں ہوا: '+(e.message||e));stopping=true;cleanup();status('شروع نہیں ہو سکا');return}
     live=true;tries=0;connAt=Date.now();if(pendingText){send({realtimeInput:{text:pendingText}});pendingText=''}else greetNow();if($('bgm').checked)bgOn();try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{})}catch(e){}$('stop').disabled=false;$('start').disabled=false;$('start').classList.add('endcall');status('لائیو ہے — اب بات کریں',true);return}
   const s=m.serverContent;if(!s)return;
-  if(s.interrupted){dbg('model speech interrupted (flush)');flush();cur=null}
+  if(s.interrupted){if(!(typeof ihHold==='function'&&ihHold())){dbg('model speech interrupted (flush)');flush();cur=null}}
   if(s.inputTranscription&&s.inputTranscription.text){const tx=window.hi2ur?window.hi2ur(s.inputTranscription.text):s.inputTranscription.text;/* Hindi letters -> Urdu letters */tu+=tx;cap('You',tx);checkVoiceCommand(tx);autoScreenForApp(tx);if(/اسکین|سکین|scan/i.test(tx))scanNow();builderVoice(tx)}
   if(s.outputTranscription&&s.outputTranscription.text){const ox=window.hi2ur?window.hi2ur(s.outputTranscription.text):s.outputTranscription.text;tm+=ox;cap('Mayra',ox)}
   for(const p of(s.modelTurn&&s.modelTurn.parts||[]))if(p.inlineData&&p.inlineData.data&&/audio/.test(p.inlineData.mimeType||'audio'))play(unb64(p.inlineData.data));
@@ -4406,6 +4406,7 @@ tool=async function(n,a){
     const r=await _onceT.apply(this,arguments);if(!typed||!r||r.error)return r;
     const stillThere=async()=>{const t1=Date.now();for(;;){await zz(250);const m=await getMap(MA),b=msgBox(m),now=String(b&&b.text||'').trim();if(!now||now===hint||!normT(now).includes(normT(text).slice(0,20)))return false;if(Date.now()-t1>1500)return true}};
     if(!(await stillThere())){SCR.force=true;return Object.assign({},r,{status:'sent and checked (the message box is empty now)'})}
+    if(window.__aipSending){dbg('send: ai photo — the text stays as typed (no second typing)');return Object.assign({},r,{status:'send tapped'})}
     dbg('send: the text is still in the box, typing it again through the keyboard');
     try{if(b0&&b0.x!=null)await MA.uiTapAt({x:b0.x,y:b0.y});await zz(400);const k=await keyboard(text,'replace');if(k&&k.ok){await zz(350);await _onceT.call(this,'ui_send',{})}}catch(e){}
     if(!(await stillThere())){SCR.force=true;return{status:'sent and checked (second try: it needed to be typed through the keyboard)'}}
@@ -7398,8 +7399,11 @@ function a11mFrame(e){try{if(!A11M.on||!ctx||!e||!e.d)return;A11M.frames++;
     // no earphones: while she is speaking, her own voice from the speaker would come back in — hold the mic (half-duplex)
     const bin=atob(e.d),n=bin.length>>1,i16=new Int16Array(n);for(let i=0;i<n;i++){const lo=bin.charCodeAt(2*i),hi=bin.charCodeAt(2*i+1);let v=(hi<<8)|lo;if(v>32767)v-=65536;i16[i]=v}
     // 16 kHz → the page's audio rate, so the normal path (and its checks) treats it like any mic frame
-    const R=ctx.sampleRate/16000,m=Math.floor(n*R),f=new Float32Array(m);
-    for(let j=0;j<m;j++){const x=j/R,k=Math.floor(x),t=x-k,a=i16[k]||0,b=i16[Math.min(n-1,k+1)]||0;f[j]=(a+(b-a)*t)/32768}
+    /* (2026-12-09) MAEC: her own voice is taken out of the mic sound first (echo canceller), then everything below works on the clean sound */
+    let src=null;try{if(typeof aecOn==='function'&&aecOn()){const d16=new Float32Array(n);for(let i=0;i<n;i++)d16[i]=i16[i]/32768;src=aecGet().proc(d16,ctx.currentTime);if(!src.length)return}}catch(z){src=null}
+    const sn=src?src.length:n,R=ctx.sampleRate/16000,m=Math.floor(sn*R),f=new Float32Array(m);
+    if(src){for(let j=0;j<m;j++){const x=j/R,k=Math.floor(x),t=x-k,a=src[k]||0,b=src[Math.min(sn-1,k+1)]||0;f[j]=a+(b-a)*t}f.__aec=true}
+    else for(let j=0;j<m;j++){const x=j/R,k=Math.floor(x),t=x-k,a=i16[k]||0,b=i16[Math.min(n-1,k+1)]||0;f[j]=(a+(b-a)*t)/32768}
     // (2026-12-06) BOTH SPEAKERS: the phone is out of call mode, so its echo cancel is weak and her own voice comes back loud
     // into the mic. Then the mic is held while she speaks and for a short echo tail after; he stops her by tapping the screen.
     if(!A11M.hs&&next>ctx.currentTime+0.05){
@@ -7407,10 +7411,10 @@ function a11mFrame(e){try{if(!A11M.on||!ctx||!e||!e.d)return;A11M.frames++;
       if(VN.phase||VNT.active)return;
       if(typeof EG!=='undefined'&&Date.now()<EG.open){onMic(f);return}   /* (2026-12-08) Gemini is checking if he is talking */
       let en=0;for(let i=0;i<f.length;i+=8)en+=f[i]*f[i];const lv=Math.min(1,Math.sqrt(en/(f.length/8))*7),sec=f.length/ctx.sampleRate;
-      A11M.eAvg=A11M.eAvg==null?0.3:A11M.eAvg;const thr=Math.max(0.55,A11M.eAvg*3.4);
+      A11M.eAvg=A11M.eAvg==null?0.3:A11M.eAvg;const thr=(typeof bgThr==='function')?bgThr(lv,A11M,Math.max(0.55,A11M.eAvg*3.4)):Math.max(0.55,A11M.eAvg*3.4);
       if(lv>thr)A11M.hot=(A11M.hot||0)+sec;else{A11M.hot=Math.max(0,(A11M.hot||0)-sec);A11M.eAvg=A11M.eAvg*0.9+lv*0.1}
       A11M.bb=(A11M.bb||[]);A11M.bb.push(f);if(A11M.bb.length>12)A11M.bb.shift();
-      if(A11M.hot>=0.35&&Date.now()-(BG.last||0)>2500){BG.last=Date.now();A11M.hot=0;dbg('barge-in: a sound over Mayra (accessibility mic) — she lowers her voice, Gemini checks if he is talking');
+      if(A11M.hot>=0.5&&Date.now()-(BG.last||0)>2500){BG.last=Date.now();A11M.hot=0;dbg('barge-in: a sound over Mayra (accessibility mic) — she lowers her voice, Gemini checks if he is talking');
         EG.open=Date.now()+1800;egDuck();const b=A11M.bb.splice(0);b.forEach(x=>{try{onMic(x)}catch(z){}})}
       return}
     A11M.hot=0;A11M.bb=[];
@@ -9402,9 +9406,9 @@ setInterval(function(){try{if(!WKB.pend)return;
 const SM={lead:0.04,gaps:0,turnAt:0,logAt:0};
 const _playSM=play;
 play=function(u){try{if(ctx){const now=ctx.currentTime;
-    if(Date.now()-SM.turnAt>2500){SM.lead=0.04;SM.gaps=0;SM.gapOk=false}          // a new reply: start fresh
+    if(Date.now()-SM.turnAt>2500){SM.base=Math.max(0.12,(SM.base||0.12)*0.9);SM.lead=SM.base;SM.gaps=1;SM.gapOk=false}   /* (2026-12-09) a new reply starts with the cushion this talk needed (it came in pieces before) */
     SM.turnAt=Date.now();
-    if(next>0&&next<now-0.005&&nodes.length===0&&SM.gapOk){SM.gaps++;SM.lead=Math.min(0.35,SM.lead+0.12);
+    if(next>0&&next<now-0.005&&nodes.length===0&&SM.gapOk){SM.gaps++;SM.lead=Math.min(0.6,SM.lead+0.15);SM.base=Math.max(SM.base||0.12,SM.lead);
       if(Date.now()-SM.logAt>30000){SM.logAt=Date.now();dbg('audio: a sound chunk came late — keeping a '+Math.round(SM.lead*1000)+' ms cushion')}}
     SM.gapOk=true;
     if(SM.gaps&&next<now+SM.lead)next=now+SM.lead}}catch(e){}
@@ -9424,15 +9428,15 @@ function egOn(){try{return typeof strOn==='function'&&strOn()&&!(typeof A11M!=='
 /* (2026-12-08, like a person) a loud sound while she speaks does not stop her by itself: she lowers her voice and lets
    Gemini listen for ~1.8 s. Gemini knows real speech from a horn, traffic or music: if he is really talking, Gemini stops
    her ("interrupted") and she listens; if it was only noise, nothing comes and she goes on at her normal volume. */
-function egDuck(){try{BG.duck=true;if(outG&&ctx)outG.gain.setTargetAtTime(+$('vol').value*0.2,ctx.currentTime,0.03);clearTimeout(BG.dt);BG.dt=setTimeout(function(){EG.open=0;bgUnduck()},1800)}catch(e){}}
+function egDuck(){try{BG.duck=true;if(outG&&ctx)outG.gain.setTargetAtTime(+$('vol').value*0.6,ctx.currentTime,0.08);clearTimeout(BG.dt);BG.dt=setTimeout(function(){EG.open=0;bgUnduck()},1800)}catch(e){}}
 const _onMicEG=onMic;
 onMic=function(f){try{if(ctx&&egOn()&&f&&f.length&&next>ctx.currentTime-0.6){
     if(Date.now()<EG.open)return _onMicEG.apply(this,arguments);           // Gemini is listening: let it hear
     let en=0;for(let i=0;i<f.length;i+=8)en+=f[i]*f[i];const lv=Math.min(1,Math.sqrt(en/(f.length/8))*7),sec=f.length/ctx.sampleRate;
-    const thr=Math.max(0.5,EG.avg*3.2);
+    const thr=(typeof bgThr==='function')?bgThr(lv,EG,Math.max(0.5,EG.avg*3.2)):Math.max(0.5,EG.avg*3.2);
     if(lv>thr)EG.hot+=sec;else{EG.hot=Math.max(0,EG.hot-sec);EG.avg=EG.avg*0.92+lv*0.08}
     EG.buf.push(f);if(EG.buf.length>14)EG.buf.shift();
-    if(EG.hot>=0.3&&next>ctx.currentTime+0.05&&Date.now()-EG.last>2500){EG.last=Date.now();EG.hot=0;EG.open=Date.now()+1800;
+    if(EG.hot>=0.5&&next>ctx.currentTime+0.05&&Date.now()-EG.last>2500){EG.last=Date.now();EG.hot=0;EG.open=Date.now()+1800;
       dbg('both speakers: a sound over Mayra — she lowers her voice and Gemini checks if he is talking');egDuck();
       const b=EG.buf.splice(0);b.forEach(x=>{try{_onMicEG(x)}catch(z){}});return}
     return}
@@ -9901,11 +9905,11 @@ tool=async function(n,a){if(n!=='ai_photo')return _toolAIP.apply(this,arguments)
     let t=null;const box=(await getMap(MA)).items.find(x=>x.editable);if(box){try{await MA.nodeAct({id:'',text:box.text||'',desc:box.desc||'',long:false})}catch(e){}await zz(500)}
     try{t=await tool('ui_type',{text})}catch(e){}if(!t||t.error){try{t=await tool('type_here',{text,mode:'replace'})}catch(e){}}
     if(!t||t.error)return{error:'could not find the message box in '+app,screen:(await getMap(MA)).app,message:'ui_read, tap the message box yourself (ui_click on it), ui_type the prompt, ui_send; then ai_photo save.'};
-    await zz(500);let s=null;try{s=await tool('ui_send',{})}catch(e){}
+    await zz(500);let s=null;window.__aipSending=true;try{s=await tool('ui_send',{})}catch(e){}finally{window.__aipSending=false}
     AIP.last=app;AIP.sentAt=Date.now();dbg('ai photo: prompt sent to '+app);
     return{status:'prompt sent to '+app,prompt:pr,next:'Tell him in one line the picture is being made (it can take 20–60 seconds), then call ai_photo action=save.',send:s&&(s.status||s.error)}}
   if(act==='save'){const t0=Date.now();let tried=false;
-    while(Date.now()-t0<70000){const f=await aipFindSave(MA);
+    while(Date.now()-t0<25000){   /* (2026-12-09) was 70 s: she could not answer him all that time */const f=await aipFindSave(MA);
       if(f.btn){try{await MA.nodeAct({id:'',text:f.btn.text||'',desc:f.btn.desc||'',long:false})}catch(e){}await zz(1500);
         const g=await getMap(MA);const err=(g.items||[]).some(x=>/couldn.t|failed|error|limit|try again/i.test(aipLab(x)));
         dbg('ai photo: tapped "'+aipLab(f.btn)+'"');
@@ -9913,7 +9917,7 @@ tool=async function(n,a){if(n!=='ai_photo')return _toolAIP.apply(this,arguments)
       if(f.img&&!tried){tried=true;try{await MA.nodeAct({id:'',text:f.img.text||'',desc:f.img.desc||'',long:true})}catch(e){}await zz(1200);continue}
       if(/limit|upgrade|try again later|too many/i.test((f.m.items||[]).map(aipLab).join(' ')))return{error:'the app says a limit was reached',message:'Tell him honestly that '+(AIP.last||'the app')+' says its free picture limit is used up for now; offer the other app or later.'};
       await zz(3500)}
-    return{status:'not saved yet',message:'The picture may still be coming or the Save button looks different: ui_read, look at the screen, tap the picture, then Download / Save (or ui_long_press on it and choose Save). Tell him what you see.'}}
+    return{status:'not saved yet (still being made?)',message:'Tell him in one short line it is still being made and you will save it in a moment; talk with him, then call ai_photo save again in ~15 s. If it still does not come: or the Save button looks different: ui_read, look at the screen, tap the picture, then Download / Save (or ui_long_press on it and choose Save). Tell him what you see.'}}
   if(act==='status'){let pkg='com.whatsapp';try{if(window.__waPkg)pkg=String(window.__waPkg).split(',')[0]}catch(e){}
     let ok=false;try{const r=await MA.openApp({pkg});ok=!!(r&&r.ok)}catch(e){}if(!ok){try{const r=await MA.openApp({pkg:'com.whatsapp,com.whatsapp.w4b'});ok=!!(r&&r.ok)}catch(e){}}
     if(!ok)return{error:'WhatsApp did not open'};try{SCR.lastUi=Date.now()}catch(e){}await zz(2200);AIP.statusAt=Date.now();
@@ -9997,9 +10001,9 @@ function brgApply(f32){const F=240,c=brgFrames(f32),n=c.length,G=new Float32Arra
   for(let k=0;k<n;k++){
     if(c[k]===2){BRG.since=0;G[k]=1;continue}
     BRG.since+=F;
-    if(c[k]===1&&BRG.since>2880){   // > 0.12 s after her last voiced sound: this is a pause, so a hiss here is a breath
+    if(c[k]===1&&BRG.since>4800){   // > 0.12 s after her last voiced sound: this is a pause, so a hiss here is a breath
       let d=-1;for(let j=k+1;j<n&&j<=k+7;j++){if(c[j]===2){d=j-k;break}}   // her voice begins within 70 ms?
-      G[k]=d>0?Math.min(1,0.12+0.88*(1-(d-1)/7)):0.12;any=true}
+      G[k]=d>0?Math.min(1,0.25+0.75*(1-(d-1)/7)):0.25;any=true}
     else G[k]=1}
   if(!any&&BRG.g>0.99)return false;
   // smooth sample-by-sample gain, so there are no clicks
@@ -10373,6 +10377,188 @@ tool=async function(n,a){a=a||{};if(n!=='recite_text')return _toolRCT.apply(this
 /* he shows it on the screen: read exactly what is there */
 const _sxRCT=sysExtra;
 sysExtra=function(){return _sxRCT.apply(this,arguments)+'\nORIGINAL ONLY: when he names a ghazal, nazm, poem, shayari, naat, story, qissa or afsana, call recite_text first and recite the ORIGINAL text word for word, part after part to the end, like a grandmother telling the whole story — never your own made-up lines, never one or two lines and then "کیسی لگی؟". If it is not found, say so honestly. If he shows it on the screen, read_screen and recite exactly those lines, scrolling (ui_swipe up) to continue. Never open Chrome or Google on the screen to find it — the lookup is quiet; open Chrome only when he asks to see it there. For songs use song_lookup.'};
+
+/* ==== VOICEFIX1209 (2026-12-09, from his 15:06 log): her voice stopped and started mid-sentence.
+   Two causes found and fixed:
+   1) on both speakers, her own loud voice coming back into the mic looked like "him talking over her": her voice was
+      pushed down to 20 % (heard as a sudden cut) and her own echo was sent to Gemini, which then stopped her. Now the
+      app knows how loud SHE is at every moment (what is playing) and learns how much of it comes back into the mic, so
+      only a voice clearly louder than her own echo counts as him; it must last 0.5 s; and her voice only dips to 60 %.
+   2) the sound pieces from Gemini sometimes come late on the network: the small safety cushion was thrown away after
+      every reply, so each new reply had gaps again. Now the cushion this talk needs is kept (up to 0.6 s).
+   The breath quieting acts more gently (after 0.2 s pauses, to 25 %), so soft word starts are never cut. ==== */
+const OUTL={q:[]};
+const _playOL=play;
+play=function(u){const r=_playOL.apply(this,arguments);
+  try{if(ctx&&u&&u.byteLength>=4){const n=u.byteLength>>1,dv=new DataView(u.buffer,u.byteOffset,n*2);let e=0,c=0;for(let i=0;i<n;i+=6){const v=dv.getInt16(i*2,true)/32768;e+=v*v;c++}
+    const dur=n/24000;OUTL.q.push({t0:next-dur,t1:next,r:Math.sqrt(e/Math.max(1,c))});if(OUTL.q.length>200)OUTL.q.splice(0,OUTL.q.length-200)}}catch(e){}
+  return r};
+function outNow(){try{const t=ctx.currentTime;let m=0;for(let i=OUTL.q.length-1;i>=0;i--){const x=OUTL.q[i];if(x.t1<t-0.25)break;if(x.t0<=t+0.05&&x.t1>=t-0.25)m=Math.max(m,x.r)}return m}catch(e){return 0.2}}
+/* threshold for "is that him over her voice?": her echo is about k × what she plays; k is learned while only she speaks */
+function bgThr(lv,S,old){const o=outNow();S.k=S.k==null?1:S.k;
+  const thr=Math.min(0.9,Math.max(old,S.k*o*7*1.6+0.15));
+  if(lv<=thr&&o>0.02){S.k=Math.max(0.4,Math.min(6,S.k*0.93+(lv/Math.max(0.02,o*7))*0.07))}
+  return thr}
+const _flushOL=flush;flush=function(){OUTL.q=[];return _flushOL.apply(this,arguments)};
+/* ai_photo: his whole description goes into the prompt; no "type it again" that replaced the long prompt with a short one */
+try{const d=TOOLS[0].functionDeclarations.find(f=>f.name==='ai_photo');if(d)d.description+=' The prompt must keep EVERY detail he said (who, where, what they do, feeling, time of day, colours / black-and-white, style) — translate all of it, never shorten it to one simple line.'}catch(e){}
+
+/* ==== IHOLD (2026-12-09, idea from the Maya app he sent: "engine interruption held — waiting for his words"):
+   when Gemini says "interrupted" while her voice is still playing, she does not stop at once any more. She keeps
+   talking until HIS words really come (his speech is written out within a moment). Words come → she stops at once.
+   No words (it was her own echo, a horn, a beep) → her sentence plays to the end instead of being cut. ==== */
+const IH={at:0,n:0};
+function ihHold(){try{if(!ctx||!(nodes.length>0&&next>ctx.currentTime+0.3))return false;
+  IH.at=Date.now();IH.n++;dbg('barge: Gemini stopped her, but no words from him yet — her voice goes on until his words come');
+  setTimeout(function(){if(IH.at&&Date.now()-IH.at>=1400){IH.at=0;dbg('barge: no words came — it was not him, her sentence went on')}},1500);
+  return true}catch(e){return false}}
+const _capIH=cap;
+cap=function(role,text){try{if(role==='You'&&IH.at&&Date.now()-IH.at<2500){const t=String(text||'').replace(/[\s.,!?؟،۔…\-]/g,'');
+    if(t.length>=2){IH.at=0;dbg('barge: his words came — she stops now');flush()}}}catch(e){}
+  return _capIH.apply(this,arguments)};
+/* ai_photo: his own words go to ChatGPT / Gemini too, so their app can write the rich prompt itself (as when he types it there) */
+const _toolAIPW=tool;
+tool=async function(n,a){try{if(n==='ai_photo'&&a&&String(a.action||'make')==='make'&&a.prompt){
+    const said=(typeof LU!=='undefined'?LU.t.filter(z=>Date.now()-z.at<180000).map(z=>z.x).join(' '):'').replace(/\s+/g,' ').trim().slice(-700);
+    if(said&&said.length>15)a=Object.assign({},a,{prompt:String(a.prompt).trim()+' — His own description (use EVERY detail, make it rich and beautiful): '+said})}}catch(e){}
+  return _toolAIPW.apply(this,arguments)};
+/* ==== MAEC core: echo canceller (like Maya's WebRTC AEC3 idea): the phone's speaker sound that comes back into the
+   mic is predicted from what Mayra plays and subtracted, so her own voice is not taken as his. 16 kHz, partitioned
+   block frequency-domain adaptive filter (N=256, 12 partitions ≈ 190 ms of echo), automatic delay finding,
+   double-talk hold and a gentle residual-echo suppressor. ==== */
+function MAEC(){const S=this;S.N=256;S.M=512;S.P=12;S.L=16000*30;S.ring=new Float32Array(S.L);S.lastEnd=0;
+  S.D=Math.round(0.15*16000);S.Dlock=false;S.tm=null;S.inq=[];S.inLen=0;S.out=[];
+  S.W=[];S.X=[];for(let p=0;p<S.P;p++){S.W.push({re:new Float32Array(S.M),im:new Float32Array(S.M)});S.X.push({re:new Float32Array(S.M),im:new Float32Array(S.M)})}
+  S.pw=new Float32Array(S.M).fill(1e-3);S.Pn=3;S.prevRef=new Float32Array(S.N);S.envM=[];S.envR=[];S.erle=0;S.beta=0.5;S.g=1;S.blocks=0;S.dt=0;S.refAct=0;S.stats={dEn:0,eEn:0};
+  // fft tables
+  S.cos=new Float32Array(S.M/2);S.sin=new Float32Array(S.M/2);for(let i=0;i<S.M/2;i++){S.cos[i]=Math.cos(2*Math.PI*i/S.M);S.sin[i]=-Math.sin(2*Math.PI*i/S.M)}
+  S.rev=new Uint16Array(S.M);const bits=Math.log2(S.M);for(let i=0;i<S.M;i++){let r=0,x=i;for(let b=0;b<bits;b++){r=(r<<1)|(x&1);x>>=1}S.rev[i]=r}
+  S.tr=new Float32Array(S.M);S.ti=new Float32Array(S.M)}
+MAEC.prototype.fft=function(re,im,inv){const S=this,n=S.M;
+  for(let i=0;i<n;i++){const j=S.rev[i];if(j>i){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let size=2;size<=n;size<<=1){const half=size>>1,step=n/size;
+    for(let i=0;i<n;i+=size){for(let j=0,k=0;j<half;j++,k+=step){const c=S.cos[k],s=inv?-S.sin[k]:S.sin[k];
+      const a=i+j,b=a+half,tr=re[b]*c-im[b]*s,ti=re[b]*s+im[b]*c;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}}
+  if(inv){for(let i=0;i<n;i++){re[i]/=n;im[i]/=n}}};
+/* what Mayra plays: 16 kHz samples that start at ctx time t0 */
+MAEC.prototype.feedRef=function(x,t0){const S=this,i0=Math.round(t0*16000);
+  if(i0>S.lastEnd){for(let i=S.lastEnd;i<i0&&i<S.lastEnd+S.L;i++)S.ring[i%S.L]=0}
+  for(let i=0;i<x.length;i++)S.ring[(i0+i)%S.L]=x[i];S.lastEnd=Math.max(S.lastEnd,i0+x.length)};
+MAEC.prototype.cut=function(t){const S=this,i=Math.round(t*16000);if(i<S.lastEnd){for(let k=Math.max(i,S.lastEnd-S.L);k<S.lastEnd;k++)S.ring[k%S.L]=0;S.lastEnd=i}};
+MAEC.prototype.ref=function(idx){const S=this;if(idx>=S.lastEnd||idx<S.lastEnd-S.L||idx<0)return 0;return S.ring[idx%S.L]};
+/* mic samples (16 kHz) that arrived at ctx time ta; returns cleaned samples that are ready */
+MAEC.prototype.proc=function(d,ta){const S=this,n=d.length;
+  if(S.tm==null||Math.abs(S.tm+n/16000-ta)>0.15)S.tm=ta;else{S.tm+=n/16000;S.tm+=0.02*(ta-S.tm)}
+  const startIdx=Math.round((S.tm-n/16000)*16000);
+  if(S.inLen===0&&S.inStart==null)S.inStart=startIdx;
+  else{const exp=S.inStart+S.inLen;if(Math.abs(startIdx-exp)>800)S.inStart=startIdx-S.inLen}   /* the mic clock drifted from the speaker clock: line them up again */
+  S.inq.push(d);S.inLen+=n;
+  const out=[];
+  while(S.inLen>=S.N){const blk=new Float32Array(S.N);let k=0;
+    while(k<S.N){const a=S.inq[0],take=Math.min(a.length,S.N-k);blk.set(a.subarray(0,take),k);k+=take;if(take===a.length)S.inq.shift();else S.inq[0]=a.subarray(take)}
+    S.inLen-=S.N;const bStart=S.inStart;S.inStart+=S.N;out.push(S.block(blk,bStart))}
+  let tot=0;out.forEach(o=>tot+=o.length);const r=new Float32Array(tot);let o=0;out.forEach(x=>{r.set(x,o);o+=x.length});return r};
+MAEC.prototype.block=function(dblk,bStart){const S=this,N=S.N,M=S.M,P=S.P;
+  // reference block, shifted by the delay minus a little lead so the filter also covers a bit earlier
+  const lead=480,base=bStart-S.D+lead,cur=new Float32Array(N);let rEn=0;
+  for(let i=0;i<N;i++){const v=S.ref(base+i);cur[i]=v;rEn+=v*v}
+  // envelopes for delay finding (raw ref at zero delay vs mic)
+  {let me=0,re=0;for(let i=0;i<N;i++){me+=dblk[i]*dblk[i];const v=S.ref(bStart+i);re+=v*v}S.envM.push(me);S.envR.push(re);if(S.envM.length>220){S.envM.shift();S.envR.shift()}}
+  // shift partitions, new X = FFT([prev, cur])
+  const old=S.X.pop();for(let i=0;i<N;i++){old.re[i]=S.prevRef[i];old.re[i+N]=cur[i];old.im[i]=0;old.im[i+N]=0}S.fft(old.re,old.im,false);S.X.unshift(old);S.prevRef=cur;
+  // echo estimate
+  const Yr=S.tr,Yi=S.ti;Yr.fill(0);Yi.fill(0);
+  for(let p=0;p<P;p++){const X=S.X[p],W=S.W[p];for(let k=0;k<M;k++){Yr[k]+=X.re[k]*W.re[k]-X.im[k]*W.im[k];Yi[k]+=X.re[k]*W.im[k]+X.im[k]*W.re[k]}}
+  S.fft(Yr,Yi,true);
+  const e=new Float32Array(N);let dEn=0,eEn=0,yEn=0;
+  for(let i=0;i<N;i++){const y=Yr[i+N];e[i]=dblk[i]-y;dEn+=dblk[i]*dblk[i];eEn+=e[i]*e[i];yEn+=y*y}
+  const active=rEn>N*1e-6;S.refAct=active?Math.min(50,S.refAct+1):Math.max(0,S.refAct-1);
+  // double talk: the mic has much more than the echo we expect → he is speaking: do not learn now
+  const conv=S.erle>4;const dt=active&&conv&&eEn>Math.max(0.5*dEn,yEn*0.6)&&dEn>yEn*1.6;S.dt=dt?6:Math.max(0,S.dt-1);
+  if(active&&!S.dt){
+    const Er=new Float32Array(M),Ei=new Float32Array(M);for(let i=0;i<N;i++)Er[i+N]=e[i];S.fft(Er,Ei,false);
+    const X0=S.X[0];for(let k=0;k<M;k++){const x2=X0.re[k]*X0.re[k]+X0.im[k]*X0.im[k];S.pw[k]=x2>S.pw[k]?0.5*S.pw[k]+0.5*x2:0.93*S.pw[k]+0.07*x2}
+    let pm=0;for(let k=0;k<M;k++)pm+=S.pw[k];pm/=M;S.plong=S.plong==null?pm:(0.995*S.plong+0.005*pm);const mu=0.5,dl=pm*0.05+S.plong*0.3+1e-6;
+    for(let p=0;p<P;p++){const X=S.X[p],W=S.W[p];for(let k=0;k<M;k++){const g=mu/(S.pw[k]*S.Pn+dl);const er=Er[k],ei=Ei[k];W.re[k]+=g*(X.re[k]*er+X.im[k]*ei);W.im[k]+=g*(X.re[k]*ei-X.im[k]*er)}}
+    // keep the filter causal: every few blocks, zero the time-domain second half of one partition (cheap constraint)
+    const p=S.blocks%P,W=S.W[p],tr=new Float32Array(W.re),ti=new Float32Array(W.im);S.fft(tr,ti,true);for(let i=N;i<M;i++){tr[i]=0;ti[i]=0}for(let i=0;i<N;i++)ti[i]=0;S.fft(tr,ti,false);W.re.set(tr);W.im.set(ti);
+    // how much echo is removed (ERLE), only while only she speaks
+    if(dEn>1e-7)S.erle=S.erle*0.97+0.03*(10*Math.log10((dEn+1e-9)/(eEn+1e-9)))}
+  // residual echo suppressor: while she plays and he is not talking, push the leftover down
+  let g=1;if(S.refAct>3&&!S.dt){const res=eEn/(yEn+1e-9);S.beta=S.beta*0.95+0.05*Math.min(2,res);g=Math.max(0.12,Math.min(1,1-1.2*Math.min(1,S.beta)*(yEn/(eEn+1e-9))))}
+  S.g=S.g+(g-S.g)*(g<S.g?0.5:0.15);for(let i=0;i<N;i++)e[i]*=S.g;
+  S.blocks++;S.stats.dEn=S.stats.dEn*0.98+dEn*0.02;S.stats.eEn=S.stats.eEn*0.98+eEn*0.02;
+  if(S.blocks%60===0)S.findDelay();
+  return e};
+/* delay finding: correlate the mic and ref loudness over the last ~3.5 s, lags 0–600 ms */
+MAEC.prototype.findDelay=function(){const S=this,m=S.envM,r=S.envR,n=m.length;if(n<120)return;
+  const fl=S.N*1e-5,lm=m.map(x=>Math.log(x+fl)),lr=r.map(x=>Math.log(x+fl));let act=0;r.forEach(x=>{if(x>256e-6)act++});if(act<40)return;
+  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+  let best=-1,bl=0;for(let lag=0;lag<=38;lag++){const a=[],b=[];for(let i=lag;i<n;i++){a.push(lm[i]);b.push(lr[i-lag])}
+    const ma=mean(a),mb=mean(b);let sab=0,saa=0,sbb=0;for(let i=0;i<a.length;i++){const x=a[i]-ma,y=b[i]-mb;sab+=x*y;saa+=x*x;sbb+=y*y}const c=sab/Math.sqrt(saa*sbb+1e-9);if(c>best){best=c;bl=lag}}
+    const est=bl*S.N;
+  if(best>0.35&&est>0){const diff=Math.abs(est-S.D);S.lastEst=est;S.lastC=best;
+    if(diff>S.N*0.75){if(S.pend&&Math.abs(S.pend-est)<S.N){S.D=Math.round(est);S.pend=0;S.moved=(S.moved||0)+1;
+        for(let p=0;p<S.P;p++){S.W[p].re.fill(0);S.W[p].im.fill(0)}S.erle=0}else S.pend=est}
+    else S.pend=0}};
+
+/* ==== MAEC wiring (2026-12-09, like Maya's echo canceller): on BOTH SPEAKERS (no earphones) every sound Mayra plays is
+   given to the canceller as "her voice", and every mic sound is cleaned of it before anything else looks at it. So her
+   own voice from the speakers is no longer taken as his — she is not stopped by herself any more, and his real voice
+   still comes through. Nothing changes with earphones or with the top speaker off. ==== */
+const AEC={a:null,logAt:0};
+function aecOn(){try{return typeof strOn==='function'&&strOn()&&!(typeof A11M!=='undefined'&&A11M.hs)&&!!ctx}catch(e){return false}}
+function aecGet(){if(!AEC.a){AEC.a=new MAEC();dbg('echo cancel: on (both speakers) — her own voice is taken out of the mic')}return AEC.a}
+const _playAEC=play;
+play=function(u){const before=next;const r=_playAEC.apply(this,arguments);
+  try{if(aecOn()&&u&&u.byteLength>=4){const n=u.byteLength>>1,dv=new DataView(u.buffer,u.byteOffset,n*2),m=Math.floor(n*2/3),x=new Float32Array(m);
+    for(let j=0;j<m;j++){const p=j*1.5,k=Math.floor(p),t=p-k,a=dv.getInt16(k*2,true)/32768,b=(k+1<n?dv.getInt16((k+1)*2,true):0)/32768;x[j]=a+(b-a)*t}
+    aecGet().feedRef(x,next-n/24000)}}catch(e){}
+  return r};
+const _flushAEC=flush;flush=function(){try{if(AEC.a&&ctx)AEC.a.cut(ctx.currentTime)}catch(e){}return _flushAEC.apply(this,arguments)};
+/* the normal (web) mic on both speakers: clean it the same way (the accessibility mic is cleaned where it comes in) */
+const _onMicAEC=onMic;
+onMic=function(f){try{if(f&&f.length&&!f.__aec&&aecOn()&&!(typeof A11M!=='undefined'&&A11M.on)){
+    /* a steady 16 kHz stream (the fraction left over is carried to the next piece, so no sample is lost or doubled) */
+    const R=ctx.sampleRate/16000;let x=f;if(AEC.left&&AEC.left.length){x=new Float32Array(AEC.left.length+f.length);x.set(AEC.left);x.set(f,AEC.left.length)}
+    let pp=AEC.dpos||0;const dd=[];while(pp+R<=x.length){const k0=Math.floor(pp),k1=Math.floor(pp+R);let a=0;for(let k=k0;k<k1;k++)a+=x[k];dd.push(k1>k0?a/(k1-k0):x[k0]);pp+=R}
+    const used=Math.floor(pp);AEC.left=x.slice(used);AEC.dpos=pp-used;const d=Float32Array.from(dd);
+    const e=aecGet().proc(d,ctx.currentTime);if(!e.length)return;const m=Math.floor(e.length*R),g=new Float32Array(m);
+    for(let j=0;j<m;j++){const x=j/R,k=Math.floor(x),t=x-k,a=e[k]||0,b=e[Math.min(e.length-1,k+1)]||0;g[j]=a+(b-a)*t}g.__aec=true;
+    return _onMicAEC.call(this,g)}}catch(e){}
+  return _onMicAEC.apply(this,arguments)};
+setInterval(function(){try{if(!AEC.a||!live||!aecOn())return;if(Date.now()-AEC.logAt<30000||AEC.a.refAct<3)return;AEC.logAt=Date.now();
+  dbg('echo cancel: removes '+Math.max(0,AEC.a.erle).toFixed(0)+' dB of her voice from the mic · speaker→mic delay '+Math.round(AEC.a.D/16)+' ms'+(AEC.a.dt?' · he is talking':''))}catch(e){}},5000);
+
+/* ==== AIPWATCH (2026-12-09): ChatGPT / Gemini picture, done like a person: screen sharing turns on by itself so she can
+   see; after typing the prompt she makes sure it really went (taps the Send arrow if the text is still in the box);
+   then she watches quietly in the background until the picture is ready, saves it, and tells him in her own fresh
+   words — she keeps talking with him meanwhile (no long silent wait). ==== */
+const AIPW={run:false,done:0};
+async function aipwSendCheck(MA){try{await zz(1800);const m=await getMap(MA);const box=(m.items||[]).find(x=>x.editable);
+    if(box&&String(box.text||'').trim().length>20){const b=(m.items||[]).find(x=>/^(send|send prompt|send message|submit|ارسال|بھیجیں)$/i.test(String(x.desc||x.text||'').trim()));
+      if(b){try{await MA.nodeAct({id:'',text:b.text||'',desc:b.desc||'',long:false})}catch(e){}dbg('ai photo: the prompt was still in the box — tapped the Send arrow')}
+      else if(box.x!=null&&MA.uiTapAt){try{await MA.uiTapAt({x:Math.min(95,(box.x||50)+40),y:box.y})}catch(e){}dbg('ai photo: tapped where the Send arrow sits')}}
+    else dbg('ai photo: prompt went (the box is empty)')}catch(e){}}
+async function aipwTell(txt){for(let i=0;i<40;i++){try{if(!live)return;const speaking=ctx&&next>ctx.currentTime+0.05;const heTalks=Date.now()-(lastVoice||0)<1500;
+    if(!speaking&&!heTalks){send({realtimeInput:{text:'[App note: '+txt+' Say it in your own fresh words — never a line you used before; one or two short sentences.]'}});return}}catch(e){}await zz(500)}}
+async function aipwWatch(){if(AIPW.run)return;AIPW.run=true;const t0=Date.now();const MA=plug('MayraAccess');
+  try{await aipwSendCheck(MA);await zz(8000);
+    while(Date.now()-t0<180000&&live){let r=null;try{r=await _toolAIPW_inner('ai_photo',{action:'save'})}catch(e){}
+      if(r&&/^tapped/.test(String(r.status||''))){AIPW.done=Date.now();dbg('ai photo: picture ready and saved ('+Math.round((Date.now()-t0)/1000)+' s)');
+        aipwTell('the picture from '+(AIP.last||'the app')+' is ready and you saved it to his gallery'+(r.note&&/error|limit/i.test(r.note)?' (but the app may show an error — look at the screen)':'')+'. Tell him happily, and ask if he wants to see it or put it on his WhatsApp Status.');break}
+      if(r&&r.error){aipwTell(String(r.message||r.error));break}
+      await zz(4000)}
+    if(!AIPW.done&&Date.now()-t0>=180000)aipwTell('the picture did not come in 3 minutes. Tell him honestly and offer to try again.')}catch(e){}
+  AIPW.run=false}
+const _toolAIPW_inner=tool;
+tool=async function(n,a){if(n==='ai_photo'){a=a||{};const act=String(a.action||'make');
+    if(act==='make'){try{if(live&&NATIVE&&!(typeof scrIsOn==='function'&&scrIsOn())&&plug('MayraMedia')){await Promise.race([shareScreen(true,'open'),zz(6000)]);dbg('ai photo: screen sharing on, so she can see')}}catch(e){}
+      AIPW.done=0;const r=await _toolAIPW_inner.apply(this,arguments);
+      if(r&&!r.error){setTimeout(aipwWatch,200);return Object.assign({},r,{next:'Tell him in your own fresh words (never a line you used before) that the prompt went and the picture is being made — you will save it the moment it is ready and tell him. Then keep talking with him normally. Do NOT call ai_photo save yourself: it is watched in the background.'})}
+      return r}
+    if(act==='save'&&(AIPW.run||Date.now()-AIPW.done<120000))return{status:AIPW.done?'already saved':'being watched — it will be saved the moment it is ready',message:'Just tell him briefly; do not call it again.'}}
+  return _toolAIPW_inner.apply(this,arguments)};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
