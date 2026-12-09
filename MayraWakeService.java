@@ -128,14 +128,23 @@ public class MayraWakeService extends Service {
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 3200));
             record.startRecording();
             byte[] buf = new byte[3200];
+            byte[] prev = new byte[3200]; int prevN = 0;
+            long hold = 0;   // (2026-12-09) keep feeding for a while after any sound, so soft words are heard whole
             java.lang.reflect.Method accept = recCls.getMethod("acceptWaveForm", byte[].class, int.class);
             java.lang.reflect.Method result = recCls.getMethod("getResult");
             while (running) {
                 int n = record.read(buf, 0, buf.length);
                 if (n <= 0) continue;
-                // Save battery: only hand audio to the recognizer when there is some sound
-                if (rms(buf, n) < 250) continue;
-                boolean done = (Boolean) accept.invoke(recognizer, buf, n);
+                // Save battery: only hand audio to the recognizer when there is some sound.
+                // (2026-12-09) he had to shout: the old gate (250) dropped soft speech and cut word beginnings.
+                // Now: a lower gate (90), the 0.1 s just before the sound is given too, and 1.5 s after it is always given.
+                double lvl = rms(buf, n);
+                long now = System.currentTimeMillis();
+                if (lvl < 90 && now > hold) { System.arraycopy(buf, 0, prev, 0, n); prevN = n; continue; }
+                if (now > hold && prevN > 0) { try { accept.invoke(recognizer, boost(prev, prevN), prevN); } catch (Throwable ignored) { } }
+                prevN = 0;
+                if (lvl >= 90) hold = now + 1500;
+                boolean done = (Boolean) accept.invoke(recognizer, boost(buf, n), n);
                 if (done) {
                     String json = (String) result.invoke(recognizer);
                     String text = textOf(json);
@@ -144,7 +153,7 @@ public class MayraWakeService extends Service {
                         // Now she wakes only when (1) the phrase is said ON ITS OWN (nothing else in that piece of speech),
                         // (2) the recognizer is sure of every word, and (3) no video / music is playing on the phone.
                         if (!isWholePhrase(text)) skip("wake ignored: part of a longer sentence: " + text);
-                        else if (minConf(json) < 0.82) skip("wake ignored: not sure enough (" + minConf(json) + ")");
+                        else if (minConf(json) < 0.70)   /* (2026-12-09) 0.82 → 0.70: a soft voice gives lower scores; the whole-phrase rule still blocks stray words */ skip("wake ignored: not sure enough (" + minConf(json) + ")");
                         else if (mediaPlaying()) skip("wake ignored: a video or music is playing on the phone");
                         else if (micBusy()) skip("wake ignored: another app is using the mic (voice note / voice typing / call)");
                         else onWakeWord();
@@ -158,6 +167,23 @@ public class MayraWakeService extends Service {
             try { if (record != null) { record.stop(); record.release(); } } catch (Exception e) { }
             record = null;
         }
+    }
+
+    /* soft speech made louder for the recognizer (up to x4, never clipping); loud speech is left as it is */
+    static float wkGain = 1f;
+    static byte[] boost(byte[] b, int n) {
+        int peak = 1;
+        for (int i = 0; i + 1 < n; i += 2) { int s = Math.abs((short) ((b[i + 1] << 8) | (b[i] & 0xff))); if (s > peak) peak = s; }
+        float want = Math.max(1f, Math.min(4f, 12000f / peak));
+        wkGain = want < wkGain ? want : wkGain + (want - wkGain) * 0.3f;   // fall fast, rise slowly
+        if (wkGain <= 1.01f) return b;
+        byte[] o = new byte[n];
+        for (int i = 0; i + 1 < n; i += 2) {
+            int s = Math.round(((short) ((b[i + 1] << 8) | (b[i] & 0xff))) * wkGain);
+            s = Math.max(-32768, Math.min(32767, s));
+            o[i] = (byte) (s & 0xff); o[i + 1] = (byte) ((s >> 8) & 0xff);
+        }
+        return o;
     }
 
     static double rms(byte[] b, int n) {

@@ -172,7 +172,7 @@ body.drm #edgeA .ring .l0,body.drm #edgeB .ring .l0{background:conic-gradient(#0
 </details>
 <details id="wkDet" class="ntDet ovDet"><summary>👂 Mayra Wake Up <span id="wkBadge" class="ntBadge">OFF</span></summary>
 <div class="ntAsst" id="wkBox"><label class="ovSw"><span class="ovSwTxt"><i class="myAv" aria-hidden="true"></i>Wake Mayra with my voice</span><input type="checkbox" id="wkOn"><span class="ovKnob" aria-hidden="true"></span><b class="ovOnOff" id="wkOnOff" data-noi18n>OFF</b></label>
-<p class="small" id="wkStatus">Off.</p><div class="small" style="margin:6px 0 2px;font-size:13px" dir="ltr"><b>Jagne Ke Baad · After Waking:</b><label style="display:block;margin:4px 0"><input type="radio" name="wkMode" id="wkModeBg" value="bg"> 🎧 Peeche Hi Rahe (Background) — Jo App Khuli Hai Wahi Rahe, Mayra Sirf Awaz Mein Jawab De</label><label style="display:block;margin:4px 0"><input type="radio" name="wkMode" id="wkModeFg" value="fg"> 📱 Home Page Par Aaye — Mayra Ki Screen Samne Khul Jaye</label></div>
+<p class="small" id="wkStatus">Off.</p><div class="small" style="margin:6px 0 2px;font-size:13px" dir="ltr"><b>Jagne Ke Baad · After Waking:</b><label class="ovSw" style="margin:6px 0"><span class="ovSwTxt">🎧 Background Mein Baat Kare — Jo App Khuli Hai Wahi Rahe</span><input type="checkbox" id="wkModeBg" value="bg"><span class="ovKnob" aria-hidden="true"></span><b class="ovOnOff" id="wkModeBgT" data-noi18n>OFF</b></label><label class="ovSw" style="margin:6px 0"><span class="ovSwTxt">📱 Home Page Par Le Aaye — Mayra Ki Screen Khul Jaye</span><input type="checkbox" id="wkModeFg" value="fg"><span class="ovKnob" aria-hidden="true"></span><b class="ovOnOff" id="wkModeFgT" data-noi18n>OFF</b></label></div>
 </div>
 <p class="small ntHow">Say “Mayra Wake Up” (or “Hey Mayra Wake Up”) on its own, with a short pause — even when the app is closed — (she does not wake inside a longer sentence, while a video or song plays, or while another app uses the mic: voice notes, voice typing, calls) and Mayra opens and answers. A small “Mayra listening” notice stays in the notification bar while it is on. It listens on the phone itself (nothing is sent anywhere until she opens), pauses during a talk, and stops by itself when the battery is below 15%. · App Band Ho Tab Bhi “Mayra Wake Up” Kahein, Woh Khul Kar Jawab Degi.</p>
 </details>
@@ -414,7 +414,7 @@ async function start(){
   stopping=false;$('start').disabled=true;status('مائیک کی اجازت درکار ہے…');
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:false,autoGainControl:true}});try{stream.getAudioTracks().forEach(t=>{t.onmute=()=>dbg('MIC muted by the system');t.onunmute=()=>dbg('mic unmuted');t.onended=()=>dbg('MIC ended')})}catch(e){}
-    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=(Math.random()-.5)*4e-4;const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);outG.connect(cp);cp.connect(ctx.destination);window.__dvN=null;   /* (2026-12-08 night) the original, natural chain */
+    ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();ctx.onstatechange=()=>{dbg('audio engine '+(ctx?ctx.state:'(closed)'));if(live&&ctx&&ctx.state!=='running'&&ctx.state!=='closed')ctx.resume().catch(()=>{})};try{const kb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),kd=kb.getChannelData(0);for(let i=0;i<kd.length;i++)kd[i]=0;   /* (2026-12-09) pure silence: the old soft noise was heard as a hiss from the top speaker */const ks=ctx.createBufferSource();ks.buffer=kb;ks.loop=true;ks.connect(ctx.destination);ks.start()}catch(e){}next=0;nodes=[];an=ctx.createAnalyser();an.fftSize=512;outG=ctx.createGain();outG.gain.value=+$('vol').value;const cp=ctx.createDynamicsCompressor();an.connect(outG);outG.connect(cp);cp.connect(ctx.destination);window.__dvN=null;   /* (2026-12-08 night) the original, natural chain */
     status('Gemini سے جڑ رہا ہے…');
     const w=ws=new WebSocket(URL_+encodeURIComponent(key));
     w.addEventListener('open',function(){if(w===ws)status('Gemini سے کنکشن ہو گیا، سیٹ اپ ہو رہا ہے…')});
@@ -9369,8 +9369,11 @@ sysExtra=function(){return _sxGFX.apply(this,arguments)+' سادہ بول چال
 const WKB={K:'mayra_wake_mode',visAt:Date.now(),pend:false};
 function wkbMode(){try{return localStorage.getItem(WKB.K)||'bg'}catch(e){return 'bg'}}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')WKB.visAt=Date.now()});
-(function(){try{const m=wkbMode();$('wkModeBg').checked=m==='bg';$('wkModeFg').checked=m==='fg';
-  ['wkModeBg','wkModeFg'].forEach(function(id){$(id).onchange=function(){try{localStorage.setItem(WKB.K,this.value)}catch(e){}toast(this.value==='bg'?'🎧 Jagne Ke Baad Peeche Hi Rahegi':'📱 Jagne Ke Baad Home Page Par Aayegi')}})}catch(e){}})();
+/* (2026-12-09) two ON/OFF switches instead of round buttons; one ON turns the other OFF (only one way can be used) */
+function wkbPaint(){try{const m=wkbMode();$('wkModeBg').checked=m==='bg';$('wkModeFg').checked=m==='fg';$('wkModeBgT').textContent=m==='bg'?'ON':'OFF';$('wkModeFgT').textContent=m==='fg'?'ON':'OFF'}catch(e){}}
+(function(){try{wkbPaint();
+  ['wkModeBg','wkModeFg'].forEach(function(id){$(id).onchange=function(){const v=this.checked?this.value:(this.value==='bg'?'fg':'bg');
+    try{localStorage.setItem(WKB.K,v)}catch(e){}wkbPaint();toast(v==='bg'?'🎧 Background: ON — Jagne Ke Baad Peeche Se Baat Karegi':'📱 Home Page: ON — Jagne Ke Baad Mayra Ki Screen Khulegi')}})}catch(e){}})();
 const _dbgWKB=dbg;
 dbg=function(t){try{if(/^hi mayra: woken by voice/.test(String(t))){
     const byWake=(Date.now()-WKB.visAt<4000)||(performance.now()<9000);   // the screen came up because of the wake
@@ -9970,6 +9973,42 @@ sysExtra=function(){return _sxBRF.apply(this,arguments)+'\nBREATHING: never take
    with a 22 px blur, redrawn and turned every frame — too heavy for this phone's GPU next to the new lights. That
    blurred layer is gone; the sharp edge light stays (with a light glow of its own), so the look is almost the same. ==== */
 (function(){try{const st=document.createElement('style');st.textContent='#edgeB{display:none!important}#edgeA .ring .l0{will-change:transform}#edgeA{will-change:opacity}';document.head.appendChild(st)}catch(e){}})();
+
+/* ==== BRG (2026-12-09): her short in-breath before each sentence. Gemini's voice itself takes a breath after a pause.
+   Only the breath is made quiet: a breath is a soft, hissy (non-voiced) sound that comes AFTER a pause (at the start of
+   a reply or between sentences). Words are never touched: voiced sound and anything within 0.12 s after her voice
+   (word endings) pass as they are, and the last 70 ms just before her voice starts rise back smoothly (so a first
+   "s" / "sh" / "h" is kept). The old filter (BRF) cut such sounds everywhere — this one only acts in pauses. ==== */
+const BRG={on:true,since:1e9,at:0,g:1,hits:0,logAt:0};
+function brgFrames(f32){const F=240,n=Math.floor(f32.length/F),c=new Array(n);   // 10 ms frames at 24 kHz
+  for(let k=0;k<n;k++){let e=0,z=0,pv=f32[k*F];for(let i=k*F;i<(k+1)*F;i++){const v=f32[i];e+=v*v;if((v>=0)!==(pv>=0))z++;pv=v}
+    const r=Math.sqrt(e/F),zc=z/F;c[k]=r<0.004?0:(r>0.012&&zc<0.14)?2:(r>0.09?2:1)}   // 0 quiet, 1 breath-like, 2 voice
+  return c}
+function brgApply(f32){const F=240,c=brgFrames(f32),n=c.length,G=new Float32Array(n);let any=false;
+  if(Date.now()-BRG.at>400)BRG.since=1e9;BRG.at=Date.now();
+  for(let k=0;k<n;k++){
+    if(c[k]===2){BRG.since=0;G[k]=1;continue}
+    BRG.since+=F;
+    if(c[k]===1&&BRG.since>2880){   // > 0.12 s after her last voiced sound: this is a pause, so a hiss here is a breath
+      let d=-1;for(let j=k+1;j<n&&j<=k+7;j++){if(c[j]===2){d=j-k;break}}   // her voice begins within 70 ms?
+      G[k]=d>0?Math.min(1,0.12+0.88*(1-(d-1)/7)):0.12;any=true}
+    else G[k]=1}
+  if(!any&&BRG.g>0.99)return false;
+  // smooth sample-by-sample gain, so there are no clicks
+  let g=BRG.g;for(let k=0;k<n;k++){const t=G[k];for(let i=k*F;i<(k+1)*F;i++){g+=(t-g)*(t<g?0.004:0.02);f32[i]*=g}}
+  for(let i=n*F;i<f32.length;i++){g+=(1-g)*0.02;f32[i]*=g}
+  BRG.g=g;if(any){BRG.hits++;if(Date.now()-BRG.logAt>60000){BRG.logAt=Date.now();dbg('voice: her in-breath before speaking made quiet ('+BRG.hits+' so far)')}}
+  return true}
+const _playBRG=play;
+play=function(u){try{if(BRG.on&&u&&u.byteLength>=960&&!(typeof VNT!=='undefined'&&VNT.active)){
+    const n=u.byteLength>>1,dv=new DataView(u.buffer,u.byteOffset,n*2),f=new Float32Array(n);
+    for(let i=0;i<n;i++)f[i]=dv.getInt16(i*2,true)/32768;
+    if(brgApply(f)){const o=new Uint8Array(n*2),ov=new DataView(o.buffer);
+      for(let i=0;i<n;i++)ov.setInt16(i*2,Math.max(-32768,Math.min(32767,Math.round(f[i]*32768))),true);
+      arguments[0]=o}}}catch(e){}
+  return _playBRG.apply(this,arguments)};
+const _flushBRG=flush;
+flush=function(){BRG.since=1e9;BRG.g=1;return _flushBRG.apply(this,arguments)};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
