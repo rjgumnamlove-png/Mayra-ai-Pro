@@ -929,17 +929,25 @@ async function scanNow(){
 
 /* ===== Website builder and post drafts. The app writes the page or the caption with Gemini (your own key). Nothing is posted by itself: you share it and the app you choose posts it. ===== */
 function gemKey(){const k=document.getElementById('key');return k?String(k.value||'').trim():''}
+/* text-model daily limits per key (per Google project) — the voice talk has its own limits */
+const GQ={x:{}};try{GQ.x=JSON.parse(localStorage.getItem('mayra_gq')||'{}')||{}}catch(e){GQ.x={}}
+function gqId(k,m){let h=0;k=String(k||'');for(let i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))|0;return (h>>>0).toString(36)+'|'+m}
+function gqOut(k,m){const t=GQ.x[gqId(k,m)];return t&&Date.now()<t}
+function gqMark(k,m){try{GQ.x[gqId(k,m)]=(typeof qkResetAt==='function'?qkResetAt():Date.now()+12*3600000);const now=Date.now();for(const id in GQ.x)if(GQ.x[id]<now)delete GQ.x[id];localStorage.setItem('mayra_gq',JSON.stringify(GQ.x))}catch(e){}}
+function gemKeyPick(models){const cur=gemKey();let keys=[cur];try{if(typeof qkKeys==='function')keys=[cur].concat(qkKeys().filter(k=>k!==cur))}catch(e){}
+  for(const k of keys){if(k&&models.some(m=>!gqOut(k,m)))return k}return cur}
 /* Google retires model names over time (gemini-2.5-flash now answers 404 for new keys): try the current ones in order,
    remember the first that works, and drop the "thinking" setting if a model does not accept it */
 const GEM_MODELS=['gemini-flash-latest','gemini-3.8-flash','gemini-3.6-flash','gemini-3-flash-preview','gemini-3.5-flash-lite','gemini-2.5-flash'];
 /* one Gemini call at a time (several at once used up the free per-minute quota: "429"); a busy (429) or slow model
    hands over to the next model, which has its own quota; all within one time limit */
 let gemLock=Promise.resolve();
-function gemCall(body,opt){const run=()=>gemCallNow(body,opt);const p=gemLock.then(run,run);gemLock=p.catch(()=>{});return p}
-async function gemCallNow(body,opt){opt=opt||{};const key=gemKey();if(!key)throw new Error('Gemini API key missing');
+function gemCall(body,opt){const run=()=>gemCallNow(body,opt).catch(function(e){if(/429/.test(String(e&&e.message))&&!(opt&&opt.key)){const k2=gemKeyPick(GEM_MODELS);if(k2&&k2!==gemKey()){dbg('quota: text call moved to another key (its own Google project)');return gemCallNow(body,Object.assign({},opt||{},{key:k2}))}}throw e});const p=gemLock.then(run,run);gemLock=p.catch(()=>{});return p}
+async function gemCallNow(body,opt){opt=opt||{};const key=opt.key||gemKeyPick(GEM_MODELS);if(!key)throw new Error('Gemini API key missing');
   const deadline=Date.now()+(opt.timeout||20000);
   let saved='';try{saved=localStorage.getItem('mayra_gem_model')||''}catch(e){}
-  const list=(saved&&GEM_MODELS.includes(saved)?[saved]:[]).concat(GEM_MODELS.filter(m=>m!==saved));let last='',busy=0;
+  const list=(saved&&GEM_MODELS.includes(saved)?[saved]:[]).concat(GEM_MODELS.filter(m=>m!==saved)).filter(m=>!gqOut(key,m));let last='',busy=0;
+  if(!list.length)throw new Error('Gemini 429 (free quota busy)');
   for(let round=0;round<2;round++){
     for(const mdl of list){
       let noThink=false;try{noThink=!!localStorage.getItem('mayra_gem_nothink_'+mdl)}catch(e){}
@@ -8653,7 +8661,10 @@ start=async function(){try{const k=qkPick();if(k===null&&qkKeys().length&&qkKeys
   return _startQK.apply(this,arguments)};
 // typed chat / tools that call Gemini by REST: a 429 marks the key too, so the next call takes the next key
 (function(){const of=window.fetch;window.fetch=async function(u,o){const r=await of.apply(this,arguments);
-  try{if(r&&r.status===429&&typeof u==='string'&&/generativelanguage\.googleapis\.com/.test(u)){const t=await r.clone().text();if(/quota|exhausted|per day|PerDay/i.test(t)&&!/PerMinute|per minute/i.test(t)){const cur=String($('key').value||'').trim();if(cur&&u.includes(encodeURIComponent(cur))||u.includes(cur)){qkMark(cur);qkPick();dbg('quota: a text/voice call hit today\'s limit — next call uses the next key')}}}}catch(e){}
+  try{if(r&&r.status===429&&typeof u==='string'&&/generativelanguage\.googleapis\.com/.test(u)){const t=await r.clone().text();if(/quota|exhausted|per day|PerDay/i.test(t)&&!/PerMinute|per minute/i.test(t)){const cur=String($('key').value||'').trim();const mm=(u.match(/models\/([^:?]+)[:?]/)||[])[1]||'';const ku=(u.match(/[?&]key=([^&]+)/)||[])[1];const kk=ku?decodeURIComponent(ku):cur;
+          /* (2026-12-09 night) a TEXT model's daily limit is NOT the voice talk's limit: only that model is rested for this key.
+             Before, the whole key was marked "used up for today", so a fresh key looked finished within minutes. */
+          if(kk&&mm){gqMark(kk,mm);dbg('quota: '+mm+' is used up today on this key — only that text model rests (the voice talk is not affected)')}}}}catch(e){}
   return r}})();
 /* ==== MEMSAD (2026-12-06): "Clear memory" no longer clears on one tap. A sad, professional warning opens:
    Mayra pleads softly (no blame, no guilt words), both buttons stay clear; with Deep Attachment ON she asks once more.
@@ -10640,6 +10651,61 @@ onMic=function(f){try{if(f&&f.length&&typeof A11M!=='undefined'&&A11M.on&&!f.__a
 
 const _sxVNS=sysExtra;
 sysExtra=function(){return _sxVNS.apply(this,arguments)+'\nVOICE NOTES ARE QUICK: when you write the voice message yourself (he did not dictate the exact words), keep it short — 1 to 3 sentences, about 10 seconds. A voice note takes as long to make and to record as it is long, so a 30-second message keeps him waiting for a minute. If more must be said, send the rest as text.'};
+
+/* ==== RCTSITES (2026-12-09 night): his own poetry / story websites. He pastes one or more links (Side Menu →
+   "Ghazal / Kahani Ki Website"); when he asks for a ghazal, nazm or story, Mayra looks on HIS sites first (quietly,
+   nothing opens), then Gemini, then the whole web. A link straight to one poem page is read directly. Google results
+   are used too now (DuckDuckGo / Bing were not always enough). ==== */
+const RSITE={K:'mayra_recite_sites'};
+function rsList(){try{return String(localStorage.getItem(RSITE.K)||'').split(/[\s,]+/).map(x=>x.trim()).filter(x=>/^https?:\/\//i.test(x)).slice(0,8)}catch(e){return[]}}
+function rsDomain(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return''}}
+function rctLinksGoogle(html){const out=[];let d;try{d=new DOMParser().parseFromString(String(html),'text/html')}catch(e){return out}
+  d.querySelectorAll('a[href]').forEach(a=>{let h=a.getAttribute('href')||'';const m=h.match(/^\/url\?q=([^&]+)/);if(m){try{h=decodeURIComponent(m[1])}catch(e){}}
+    if(/^https?:\/\//.test(h)&&!/google\.|gstatic|googleusercontent/.test(h)&&!out.includes(h))out.push(h)});return out}
+async function rctSearch(q){let links=[];
+  for(const [eng,url] of [['google','https://www.google.com/search?hl=ur&q='+encodeURIComponent(q)],['ddg','https://html.duckduckgo.com/html/?q='+encodeURIComponent(q)],['bing','https://www.bing.com/search?q='+encodeURIComponent(q)]]){
+    try{const h=await newsGetText(url);links=links.concat(eng==='google'?rctLinksGoogle(h):rctLinks(h,eng))}catch(e){}if(links.length>=4)break}
+  return [...new Set(links)]}
+async function rctFromPages(links,title,max){let best=null,src='';
+  for(const u of links.slice(0,max||4)){try{const h=await newsGetText(u);const blk=rctBestBlock(rctPageLines(h),title);
+      if(blk&&(!best||blk.length>best.length)){best=blk;src=rsDomain(u)}if(best&&best.length>=8)break}catch(e){}}
+  if(!best)return null;const lines=[];best.forEach((l,i)=>{lines.push(l);if(i%2===1)lines.push('')});
+  return{title:'',poet:'',src:src,parts:rctParts(lines),cut:false}}
+async function rctSites(title,kind,direct){const sites=rsList();const tried=[];
+  if(direct){const r=await rctFromPages([direct],title,1);if(r)return r;tried.push(direct)}
+  for(const s of sites){const dom=rsDomain(s);if(!dom)continue;
+    // a link that already points at one poem page: read it as it is
+    if(/\/[^\/]{12,}$/.test(new URL(s).pathname)&&!tried.includes(s)){const r=await rctFromPages([s],title,1);if(r&&rctBestBlock(r.parts.join('\n').split('\n'),title))return r}
+    const links=(await rctSearch('site:'+dom+' '+title)).filter(u=>rsDomain(u).endsWith(dom));
+    const r=await rctFromPages(links,title,3);if(r)return r}
+  return null}
+/* order: his link / his sites → Gemini → whole web (Google, DuckDuckGo, Bing) */
+const _rctFindRS=rctFind;
+rctFind=async function(title,poet,kind,direct){
+  if(direct||rsList().length){const t0=Date.now();let r=null;try{r=await Promise.race([rctSites(title,kind,direct),new Promise((_,j)=>setTimeout(()=>j(new Error('slow')),20000))])}catch(e){}
+    if(r){r.title=title;dbg('recite: found on his site '+r.src+' — '+r.parts.length+' parts in '+((Date.now()-t0)/1000).toFixed(1)+'s');return r}
+    dbg('recite: not on his sites — trying Gemini and the web')}
+  return _rctFindRS.apply(this,[title,poet,kind])};
+/* the whole web search now also uses Google results */
+rctWeb=async function(title,kind){const q=title+' '+(/story|qissa|afsana|کہانی|افسانہ/i.test(kind||'')?'افسانہ':'غزل');
+  const bad=/youtube|youtu\.be|facebook|instagram|tiktok|twitter|x\.com|pinterest|spotify|soundcloud|apple\.com/i;
+  const good=/rekhta|urdupoint|hamariweb|poetrypk|sukhan|urdu.?poetry|shayari|ghazal|adab|kavitakosh|punjnud|urdunotes|blogspot/i;
+  let links=(await rctSearch(q)).filter(u=>!bad.test(u));links.sort((a,b)=>(good.test(b)?1:0)-(good.test(a)?1:0));
+  const r=await rctFromPages(links,title,5);if(!r)return{none:true,why:'web: no page with the text'};r.title=title;return r};
+/* recite_text can take a link he says out loud or pastes in chat */
+try{const d=TOOLS[0].functionDeclarations.find(f=>f.name==='recite_text');if(d){d.parameters.properties.url={type:'STRING',description:'a web link he gave for it (read from there first)'}}}catch(e){}
+const _toolRS=tool;
+tool=async function(n,a){if(n==='recite_text'&&a&&a.url&&/^https?:\/\//.test(String(a.url))){RSITE.direct=String(a.url)}else RSITE.direct='';return _toolRS.apply(this,arguments)};
+{const _f=rctFind;rctFind=function(t,p,k){return _f.call(this,t,p,k,RSITE.direct||'')}}
+/* the box in the Side Menu, under Awareness */
+(function(){try{const after=$('awDet')||$('wkDet');if(!after||$('rsDet'))return;const d=document.createElement('details');d.id='rsDet';d.className='ntDet ovDet';
+  d.innerHTML='<summary>📖 Ghazal / Kahani Ki Website <span id="rsBadge" class="ntBadge"></span></summary><div class="ntAsst"><p class="small" dir="ltr" style="text-align:left">Apni Pasand Ki Ghazal Ya Kahani Wali Website Ka Link Dalein. Mayra Pehle Yahin Se Dhoond Kar Sunayegi.</p>'
+   +'<textarea id="rsTxt" dir="ltr" rows="3" placeholder="https://..." style="width:100%;border-radius:12px;padding:8px;background:rgba(255,255,255,.06);color:inherit;border:1px solid rgba(255,255,255,.15)"></textarea>'
+   +'<button type="button" id="rsSave" class="ovBtn" style="margin-top:6px">💾 Save</button></div>';
+  after.parentNode.insertBefore(d,after.nextSibling);
+  const paint=function(){const n=rsList().length;$('rsBadge').textContent=n?(n+' Link'):'';};
+  try{$('rsTxt').value=localStorage.getItem(RSITE.K)||''}catch(e){}paint();
+  $('rsSave').onclick=function(){try{localStorage.setItem(RSITE.K,String($('rsTxt').value||'').trim())}catch(e){}paint();const n=rsList().length;toast(n?('📖 '+n+' Website Save Ho Gayi'):'📖 Koi Sahih Link Nahi Mila (https:// Se Shuru Karein)')}}catch(e){}})();
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
