@@ -10574,6 +10574,72 @@ sysExtra=function(){return _sx1209b.apply(this,arguments)
  +'\nNEWS: read headlines like a calm news anchor — a measured, unhurried pace, clear words, a small pause between headlines. If he speaks while you read, stop at once and listen.'
  +'\nNEVER CLAIM WHAT DID NOT HAPPEN: say a status is posted, a photo saved, a prompt sent or a message gone ONLY when a tool result says so (ok / sent and checked / saved). If a result says not confirmed, not sent or an error, tell him the truth.'
  +'\nCLEAR WORDS: pronounce every Urdu word fully and correctly, exactly as it is written (ق، غ، خ، ع، ڑ، ے), at a natural pace; never swallow or blur the ends of words.'};
+
+/* ==== RECITEWEB (2026-12-09 evening, from his 17:42 log): the ghazal was "not found" only because today's free Gemini
+   quota was used up (429) on every key. Now, when Gemini cannot help, the app searches the web itself — the same way
+   Chrome finds it (DuckDuckGo / Bing results), quietly in the background — opens the best poetry pages (Rekhta,
+   UrduPoint, HamariWeb …) and takes the longest block of Urdu lines that matches the title. No Gemini needed. ==== */
+function rctUrduRatio(t){const u=(t.match(/[؀-ۿ]/g)||[]).length,l=(t.match(/[A-Za-z؀-ۿ]/g)||[]).length;return l?u/l:0}
+function rctPageLines(html){let d;try{d=new DOMParser().parseFromString(String(html),'text/html')}catch(e){return[]}
+  d.querySelectorAll('script,style,noscript,nav,header,footer,form,button,select,iframe,svg').forEach(e=>e.remove());
+  d.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));
+  d.querySelectorAll('p,div,li,h1,h2,h3,h4,span,td,section,article').forEach(e=>{e.append('\n')});
+  return String(d.body?d.body.textContent:'').split('\n').map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean)}
+const RCT_JUNK=/مزید|پڑھیں|پڑھئے|شیئر|کمنٹ|تبصر|ڈاؤن ?لوڈ|ویڈیو|اگلا|پچھلا|متعلقہ|ٹیگ|سبسکرائب|لاگ ?ان|تلاش|کاپی رائٹ|جملہ حقوق|اشتہار|کلک کریں|مزيد/;
+function rctBestBlock(lines,title){const ok=l=>l.length>=8&&l.length<=110&&rctUrduRatio(l)>=0.75&&!RCT_JUNK.test(l);
+  const tw=String(title||'').split(/\s+/).filter(w=>w.length>=2&&/[؀-ۿ]/.test(w));
+  let best=null,bs=0;
+  for(let i=0;i<lines.length;i++){if(!ok(lines[i]))continue;const blk=[];let j=i,miss=0;
+    while(j<lines.length&&miss<=1){if(ok(lines[j])){if(blk[blk.length-1]!==lines[j])blk.push(lines[j]);miss=0}else miss++;j++}
+    const uniq=[...new Set(blk)];if(uniq.length>=4){const txt=uniq.join(' ');const hit=tw.filter(w=>txt.includes(w)).length;
+      const sc=uniq.length+hit*6;if(sc>bs){bs=sc;best=uniq}}
+    i=j-1}
+  return best&&best.length>=4?best.slice(0,80):null}
+function rctLinks(html,engine){const out=[];let d;try{d=new DOMParser().parseFromString(String(html),'text/html')}catch(e){return out}
+  const as=engine==='ddg'?d.querySelectorAll('a.result__a,a.result-link,a[href*="uddg="]'):d.querySelectorAll('li.b_algo h2 a,#b_results h2 a');
+  as.forEach(a=>{let h=a.getAttribute('href')||'';const m=h.match(/uddg=([^&]+)/);if(m){try{h=decodeURIComponent(m[1])}catch(e){}}
+    if(/^\/\//.test(h))h='https:'+h;if(/^https?:\/\//.test(h)&&!out.includes(h))out.push(h)});
+  return out}
+async function rctWeb(title,kind){const q=title+' '+(/story|qissa|afsana|کہانی|افسانہ/i.test(kind||'')?'افسانہ':'غزل');
+  let links=[];
+  for(const [eng,url] of [['ddg','https://html.duckduckgo.com/html/?q='+encodeURIComponent(q)],['bing','https://www.bing.com/search?q='+encodeURIComponent(q)]]){
+    try{const h=await newsGetText(url);links=links.concat(rctLinks(h,eng))}catch(e){}if(links.length>=3)break}
+  const bad=/youtube|youtu\.be|facebook|instagram|tiktok|twitter|x\.com|pinterest|spotify|soundcloud|apple\.com/i;
+  const good=/rekhta|urdupoint|hamariweb|poetrypk|sukhan|urdu.?poetry|shayari|ghazal|rekhta|adab|kavitakosh|punjnud|urdunotes|blogspot/i;
+  links=links.filter(u=>!bad.test(u));links.sort((a,b)=>(good.test(b)?1:0)-(good.test(a)?1:0));
+  let best=null,src='';
+  for(const u of links.slice(0,4)){try{const h=await newsGetText(u);const blk=rctBestBlock(rctPageLines(h),title);
+      if(blk&&(!best||blk.length>best.length)){best=blk;src=u.replace(/^https?:\/\/(www\.)?/,'').split('/')[0];if(best.length>=8&&good.test(u))break}}catch(e){}}
+  if(!best)return{none:true,why:'web: no page with the text'};
+  const lines=[];best.forEach((l,i)=>{lines.push(l);if(i%2===1)lines.push('')});
+  return{title:title,poet:'',src:src,parts:rctParts(lines),cut:false}}
+const _rctFind0=rctFind;
+rctFind=async function(title,poet,kind){let r=null;
+  try{r=await _rctFind0.apply(this,arguments)}catch(e){r={none:true,why:String(e.message||e)}}
+  if(r&&!r.none)return r;
+  dbg('recite: Gemini could not help ('+(r&&r.why)+') — searching the web myself');
+  const t0=Date.now();let w=null;try{w=await Promise.race([rctWeb(title,kind),new Promise((_,j)=>setTimeout(()=>j(new Error('slow')),20000))])}catch(e){w={none:true,why:'web '+e.message}}
+  if(w&&!w.none)dbg('recite: found on '+w.src+' — '+w.parts.length+' parts in '+((Date.now()-t0)/1000).toFixed(1)+'s');
+  return w||r};
+
+/* ==== A11MAGC (2026-12-09 evening): on both speakers (accessibility mic, "voice recognition") his voice reached Gemini
+   too quietly ("aap ki awaz bohat kam aa rahi hai") — that mic has no automatic loudness like the normal mic. Now his
+   voice is brought up to a normal level (up to 4×, smoothly, with a soft limit so it never cracks) before it goes to
+   Gemini. The echo / barge checks still look at the sound as it came in. ==== */
+const AGC={env:0.03,g:1,logAt:0};
+const _onMicAGC=onMic;
+onMic=function(f){try{if(f&&f.length&&typeof A11M!=='undefined'&&A11M.on&&!f.__agc&&!(ctx&&next>0&&next>ctx.currentTime-0.4&&!(typeof EG!=='undefined'&&Date.now()<EG.open))){   /* not while she speaks or in the 0.4 s right after (her echo tail is never made louder) — only when he speaks over her and Gemini checks */
+    let e=0;for(let i=0;i<f.length;i+=4)e+=f[i]*f[i];const r=Math.sqrt(e/(f.length/4));
+    if(r>0.006)AGC.env=AGC.env*0.92+r*0.08;
+    const want=Math.max(1,Math.min(4,0.09/Math.max(0.005,AGC.env)));AGC.g+= (want-AGC.g)*(want<AGC.g?0.3:0.08);
+    if(AGC.g>1.05){const o=new Float32Array(f.length),g=AGC.g;for(let i=0;i<f.length;i++){const v=f[i]*g;o[i]=v>0.8?0.8+(v-0.8)/(1+((v-0.8)/0.2)*((v-0.8)/0.2)):v<-0.8?-0.8+(v+0.8)/(1+((v+0.8)/0.2)*((v+0.8)/0.2)):v}
+      o.__agc=true;if(f.__aec)o.__aec=true;
+      if(Date.now()-AGC.logAt>60000){AGC.logAt=Date.now();dbg('mic: his voice was quiet on the accessibility mic — made '+g.toFixed(1)+'× louder for Gemini')}
+      return _onMicAGC.call(this,o)}}}catch(e){}
+  return _onMicAGC.apply(this,arguments)};
+
+const _sxVNS=sysExtra;
+sysExtra=function(){return _sxVNS.apply(this,arguments)+'\nVOICE NOTES ARE QUICK: when you write the voice message yourself (he did not dictate the exact words), keep it short — 1 to 3 sentences, about 10 seconds. A voice note takes as long to make and to record as it is long, so a 30-second message keeps him waiting for a minute. If more must be said, send the rest as text.'};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
