@@ -1198,16 +1198,12 @@ public class MayraAccessService extends AccessibilityService {
         int dur = Math.max(2, Math.min(10, sp.getInt("dur", 4))) * 1000;
         boolean screenOn = pm == null || pm.isInteractive();
         boolean woke = false;
+        // (2026-12-10) screen off: a fully black screen with the edge light and the name pill ("offedge" on, the default),
+        // or only the small name pill. The black layer is put up BEFORE the screen wakes, so the lock screen never flashes.
+        final boolean offEdge = sp.getBoolean("offedge", true);
         if (!screenOn) {
             if (!sp.getBoolean("wake", true)) return;
-            try {
-                @SuppressWarnings("deprecation")
-                android.os.PowerManager.WakeLock wl = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK
-                        | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "mayra:fx");
-                wl.acquire(dur + 1500L);
-                if (fxWl != null && fxWl.isHeld()) try { fxWl.release(); } catch (Throwable ignored) {}
-                fxWl = wl; woke = true;
-            } catch (Throwable ignored) {}
+            if (!offEdge && (!sp.getBoolean("pill", true) || label == null || label.isEmpty())) return;
         }
         // a new notification while the light is still on: start it again
         if (fxEnd != null) FXH.removeCallbacks(fxEnd);
@@ -1224,6 +1220,7 @@ public class MayraAccessService extends AccessibilityService {
         FxView v = new FxView(this, fxColors(sp.getString("colors", "")), sp.getString("style", "flow"),
                 Math.max(1, Math.min(5, sp.getInt("speed", 3))), Math.max(2, Math.min(10, sp.getInt("width", 4))) * d,
                 radius, dur, !screenOn, sp.getBoolean("pill", true) ? label : null, d);
+        v.edgeInDark = offEdge;
         android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams(
                 android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT,
                 android.view.WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -1233,22 +1230,36 @@ public class MayraAccessService extends AccessibilityService {
                 android.graphics.PixelFormat.TRANSLUCENT);
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         if (Build.VERSION.SDK_INT >= 30) lp.setFitInsetsTypes(0);
+        if (!screenOn) lp.screenBrightness = 0.08f;   // dim: only the pill needs to be seen
         try { wm.addView(v, lp); fxView = v; } catch (Throwable e) { return; }
+        if (!screenOn) {
+            try {
+                @SuppressWarnings("deprecation")
+                android.os.PowerManager.WakeLock wl = pm.newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK
+                        | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "mayra:fx");
+                wl.acquire(dur + 1500L);
+                if (fxWl != null && fxWl.isHeld()) try { fxWl.release(); } catch (Throwable ignored) {}
+                fxWl = wl; woke = true;
+            } catch (Throwable ignored) {}
+        }
         final boolean wokeF = woke;
         fxEnd = () -> {
-            try { if (fxView != null) wm.removeView(fxView); } catch (Throwable ignored) {}
-            fxView = null;
+            boolean lockNow = false;
             if (wokeF) {
                 try { if (fxWl != null && fxWl.isHeld()) fxWl.release(); } catch (Throwable ignored) {}
-                // the screen was off: if nobody unlocked the phone meanwhile, turn it off again
-                try { if (km != null && km.isKeyguardLocked() && Build.VERSION.SDK_INT >= 28) performGlobalAction(8); } catch (Throwable ignored) {}
+                // the screen was off: if nobody unlocked the phone meanwhile, turn it off again while the black layer is still up
+                try { if (km != null && km.isKeyguardLocked() && Build.VERSION.SDK_INT >= 28) lockNow = performGlobalAction(8); } catch (Throwable ignored) {}
             }
+            final android.view.View gone = fxView;
+            Runnable rm = () -> { try { if (gone != null) wm.removeView(gone); } catch (Throwable ignored) {} if (fxView == gone) fxView = null; };
+            if (lockNow) FXH.postDelayed(rm, 700); else rm.run();
         };
         FXH.postDelayed(fxEnd, dur);
     }
 
     static class FxView extends android.view.View {
         final int[] cols; final String style; final int speed; final float w, radius, d; final long dur, t0; final boolean dark; final String label;
+        boolean edgeInDark = true;
         final android.graphics.Paint line = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         final android.graphics.Paint glow = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         final android.graphics.Paint pill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -1302,7 +1313,7 @@ public class MayraAccessService extends AccessibilityService {
             if (W == 0 || H == 0) return;
             long t = android.os.SystemClock.uptimeMillis() - t0;
             float env = Math.min(1f, t / 300f) * Math.min(1f, Math.max(0f, (dur - t) / 500f));
-            if (dark) c.drawColor(android.graphics.Color.argb((int) (255 * Math.min(1f, t / 200f)), 0, 0, 0));
+            if (dark) c.drawColor(android.graphics.Color.BLACK);
             if (sh == null || shW != W || shH != H) { sh = makeShader(W / 2f, H / 2f); shW = W; shH = H; }
             float deg = (t / 1000f) * (40f + speed * 45f);
             m.setRotate(deg % 360f, W / 2f, H / 2f); sh.setLocalMatrix(m);
@@ -1313,8 +1324,7 @@ public class MayraAccessService extends AccessibilityService {
             float in = w / 2f;
             r.set(in, in, W - in, H - in);
             float rad = Math.max(0, radius - in);
-            c.drawRoundRect(r, rad, rad, glow);
-            c.drawRoundRect(r, rad, rad, line);
+            if (!dark || edgeInDark) { c.drawRoundRect(r, rad, rad, glow); c.drawRoundRect(r, rad, rad, line); }
             if (label != null && !label.isEmpty()) {
                 String s = label.length() > 34 ? label.substring(0, 33) + "…" : label;
                 float tw = txt.measureText(s) + 28 * d, ph = 30 * d, top = 34 * d;
@@ -1322,6 +1332,13 @@ public class MayraAccessService extends AccessibilityService {
                 float y = top - (1 - slide) * (ph + top);
                 pill.setAlpha((int) (242 * slide)); txt.setAlpha((int) (255 * slide));
                 r.set(W / 2f - tw / 2, y, W / 2f + tw / 2, y + ph);
+                if (dark && !edgeInDark) {   // screen was off, pill only: a thin ring of the chosen colours around the pill, nothing else on screen
+                    android.graphics.RectF g = new android.graphics.RectF(r.left - 2.5f * d, r.top - 2.5f * d, r.right + 2.5f * d, r.bottom + 2.5f * d);
+                    line.setStrokeWidth(2.2f * d); line.setAlpha((int) (255 * slide));
+                    m.setRotate(deg % 360f, g.centerX(), g.centerY());
+                    android.graphics.Shader ps = makeShader(g.centerX(), g.centerY()); ps.setLocalMatrix(m); line.setShader(ps);
+                    c.drawRoundRect(g, g.height() / 2, g.height() / 2, line); line.setStrokeWidth(w);
+                }
                 c.drawRoundRect(r, ph / 2, ph / 2, pill);
                 c.drawText(s, W / 2f, y + ph / 2 - (txt.descent() + txt.ascent()) / 2, txt);
             }

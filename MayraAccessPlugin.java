@@ -93,6 +93,7 @@ public class MayraAccessPlugin extends Plugin {
         e.putInt("width", call.getInt("width", 4));
         e.putBoolean("wake", !Boolean.FALSE.equals(call.getBoolean("wake", true)));
         e.putBoolean("pill", !Boolean.FALSE.equals(call.getBoolean("pill", true)));
+        e.putBoolean("offedge", !Boolean.FALSE.equals(call.getBoolean("offEdge", true)));   // screen off: edge light too (true) or only the name pill
         e.putString("apps", call.getString("apps", "all"));
         e.apply();
         JSObject o = new JSObject(); o.put("ok", true); o.put("access", MayraAccessService.instance != null);
@@ -158,6 +159,60 @@ public class MayraAccessPlugin extends Plugin {
     }
 
     /* (2026-12-09) the media volume now, 0-100 (so a voice note can turn it up and put it back after) */
+    /* (2026-12-10) live phone vitals for the persona screens: battery, temperature, RAM, storage, network */
+    @PluginMethod
+    public void phoneVitals(PluginCall call) {
+        JSObject o = new JSObject();
+        android.content.Context c = getContext();
+        try {
+            android.content.Intent b = c.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+            if (b != null) {
+                int lv = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), sc = b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                if (lv >= 0 && sc > 0) o.put("battery", Math.round(lv * 100f / sc));
+                int st = b.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+                o.put("charging", st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL);
+                int t = b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE);
+                if (t != Integer.MIN_VALUE) o.put("temp", t / 10.0);
+            }
+        } catch (Exception e) { }
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(android.content.Context.ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            if (mi.totalMem > 0) {
+                o.put("ram", Math.round((mi.totalMem - mi.availMem) * 100f / mi.totalMem));
+                o.put("ramTotalGb", Math.round(mi.totalMem / 1073741824.0 * 10) / 10.0);
+            }
+        } catch (Exception e) { }
+        try {
+            android.os.StatFs fs = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+            long tot = fs.getTotalBytes(), free = fs.getAvailableBytes();
+            if (tot > 0) {
+                o.put("storage", Math.round((tot - free) * 100f / tot));
+                o.put("storageTotalGb", Math.round(tot / 1073741824.0));
+            }
+        } catch (Exception e) { }
+        try {
+            o.put("rx", android.net.TrafficStats.getTotalRxBytes());
+            o.put("tx", android.net.TrafficStats.getTotalTxBytes());
+            String net = "none";
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            if (Build.VERSION.SDK_INT >= 23) {
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+                if (nc != null) {
+                    if (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) net = "wifi";
+                    else if (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) net = "mobile";
+                    else net = "other";
+                }
+            }
+            o.put("net", net);
+        } catch (Exception e) { }
+        try { o.put("cores", Runtime.getRuntime().availableProcessors()); } catch (Exception e) { }
+        try { o.put("uptimeMin", android.os.SystemClock.elapsedRealtime() / 60000); } catch (Exception e) { }
+        o.put("ok", true);
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void getVolume(PluginCall call) {
         JSObject o = new JSObject();
