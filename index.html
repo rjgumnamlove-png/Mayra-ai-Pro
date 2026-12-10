@@ -11833,7 +11833,7 @@ psNetDraw=function(v){const P=PS[$('mode').value];if(!P)return;PSD.net.push(v);P
    one that plays the entrance sounds), so it keeps going between calls and through character switches. Into it go:
    the call (her voice as heard, with any voice colour, and his voice) while a call is on; his voice from the phone's
    mic while no call is on; and every entrance, exit and switch sound. Only his own stop (button or by voice) ends it. ---- */
-const R2={C:null,bus:null,sp:null,z:null,call:null,mic:null,micBusy:false};
+const R2={C:null,bus:null,sp:null,z:null,call:null,mic:null,micBusy:false,lastLive:0,micGen:0};
 function psRecFeed(C,node){try{if(REC.on&&R2.bus&&R2.C===C)node.connect(R2.bus)}catch(e){}}
 function r2Writer(){const C=psAC();if(!C)return null;if(C.state!=='running')C.resume().catch(()=>{});
   if(R2.C===C&&R2.sp)return C;r2DropAll();R2.C=C;
@@ -11848,23 +11848,27 @@ function r2Writer(){const C=psAC();if(!C)return null;if(C.state!=='running')C.re
     ph-=d.length;recPush(out.subarray(0,k));if(REC.len>=REC.rate*10)recFlush()};
   R2.bus=bus;R2.sp=sp;R2.z=z;dbg('recording: recorder running at '+C.sampleRate+' Hz');return C}
 function r2DropCall(){const c=R2.call;if(!c)return;R2.call=null;try{c.nodes.forEach(n=>{try{n.disconnect()}catch(e){}})}catch(e){}try{c.dst.stream.getTracks().forEach(t=>t.stop())}catch(e){}}
-function r2DropMic(){const m=R2.mic;if(!m)return;R2.mic=null;try{m.g.disconnect();m.s.disconnect()}catch(e){}try{m.st.getTracks().forEach(t=>t.stop())}catch(e){}dbg('recording: phone mic closed')}
+function r2DropMic(){R2.micGen++;const m=R2.mic;if(!m)return;R2.mic=null;try{m.g.disconnect();m.s.disconnect()}catch(e){}try{m.st.getTracks().forEach(t=>t.stop())}catch(e){}dbg('recording: phone mic closed')}
 function r2DropAll(){r2DropCall();r2DropMic();try{R2.sp&&(R2.sp.onaudioprocess=null);R2.bus&&R2.bus.disconnect();R2.sp&&R2.sp.disconnect();R2.z&&R2.z.disconnect()}catch(e){}R2.bus=R2.sp=R2.z=null;R2.C=null}
 recTap=function(){if(!REC.on)return;const C=r2Writer();if(!C||!R2.bus)return;
+  // the phone mic is only for the time with no call at all: never while a call is on, starting, or switching characters
+  if(live){R2.lastLive=Date.now();r2DropMic()}
   const onCall=live&&ctx&&ctx.state!=='closed'&&an;
-  if(onCall){r2DropMic();
+  if(live&&!onCall)return;
+  if(onCall){
     const fxo=(window.__psFxOut&&window.__psFxOut.context===ctx)?window.__psFxOut:null,c=R2.call;
     if(c&&c.ctx===ctx&&c.an===an&&c.src===src&&c.fxo===fxo)return;r2DropCall();
     try{const mix=ctx.createGain();(fxo||an).connect(mix);const nodes=[mix];if(src){const mg=ctx.createGain();mg.gain.value=1.3;src.connect(mg);mg.connect(mix);nodes.push(mg)}
       const dst=ctx.createMediaStreamDestination();mix.connect(dst);const ms=C.createMediaStreamSource(dst.stream);ms.connect(R2.bus);nodes.push(dst,ms);
       R2.call={ctx:ctx,an:an,src:src,fxo:fxo,dst:dst,nodes:nodes};REC.ctx=ctx;REC.an=an;REC.src=src;dbg('recording: call voices joined')}catch(e){dbg('recording: call tap failed '+(e.message||e))}
   }else{r2DropCall();REC.ctx=REC.an=REC.src=null;
-    if(!R2.mic&&!R2.micBusy&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){R2.micBusy=true;
+    if(!R2.mic&&!R2.micBusy&&Date.now()-R2.lastLive>3000&&Date.now()-PS_KEEPREC>8000&&!(typeof want!=='undefined'&&want)&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){R2.micBusy=true;const gen=++R2.micGen;
       navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(st){R2.micBusy=false;
-        if(!REC.on||live||R2.C!==C){st.getTracks().forEach(t=>t.stop());return}
+        if(!REC.on||live||R2.C!==C||gen!==R2.micGen||(typeof want!=='undefined'&&want)){st.getTracks().forEach(t=>t.stop());return}
         const s=C.createMediaStreamSource(st),g=C.createGain();g.gain.value=1.2;s.connect(g);g.connect(R2.bus);R2.mic={st:st,s:s,g:g};dbg('recording: no call, recording from the phone mic')
       }).catch(function(e){R2.micBusy=false;dbg('recording: phone mic not available '+(e&&e.message||e))})}}};
-recUntap=function(){r2DropCall();r2DropMic();if(!REC.on)r2DropAll()};
+recUntap=function(){r2DropCall();r2DropMic();R2.lastLive=Date.now();if(!REC.on)r2DropAll()};
+{const _s=start;start=function(){try{R2.micGen++;r2DropMic();R2.lastLive=Date.now()}catch(e){}return _s.apply(this,arguments)}}   // a call starting closes the recording mic first, so there is only one mic
 psNames();
 psLockSync();
 psHud();
