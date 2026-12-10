@@ -165,6 +165,8 @@ public class MayraAccessPlugin extends Plugin {
             android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
             int max = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
             o.put("level", Math.round(am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) * 100f / max));
+            int maxC = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_VOICE_CALL));
+            o.put("call", Math.round(am.getStreamVolume(android.media.AudioManager.STREAM_VOICE_CALL) * 100f / maxC));
             o.put("mode", am.getMode());
             o.put("ok", true);
         } catch (Exception e) { o.put("ok", false); }
@@ -253,10 +255,19 @@ public class MayraAccessPlugin extends Plugin {
         JSObject o = new JSObject();
         try {
             android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
-            int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
             Integer lv = call.getInt("level", 50);
             int l = lv == null ? 50 : lv;
-            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.max(0, Math.min(max, Math.round(max * l / 100f))), 0);
+            /* (2026-12-09) "stream": music (default) | call | both. During a talk Mayra's voice plays on the CALL volume
+               (call mode), so "volume full" must raise that one too, or she stays quiet however often he asks. */
+            String st = String.valueOf(call.getString("stream", "music"));
+            if (!"call".equals(st)) {
+                int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+                am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.max(0, Math.min(max, Math.round(max * l / 100f))), 0);
+            }
+            if ("call".equals(st) || "both".equals(st)) {
+                int maxC = am.getStreamMaxVolume(android.media.AudioManager.STREAM_VOICE_CALL);
+                am.setStreamVolume(android.media.AudioManager.STREAM_VOICE_CALL, Math.max(1, Math.min(maxC, Math.round(maxC * l / 100f))), 0);
+            }
             o.put("ok", true);
         } catch (Exception e) { o.put("ok", false); }
         call.resolve(o);

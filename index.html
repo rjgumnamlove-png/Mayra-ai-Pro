@@ -790,7 +790,7 @@ async function tool0(n,a){
   if(n==='clear_notes'){try{localStorage.removeItem('mayra_notes')}catch(e){}return{status:'cleared'}}
   if(n==='phone_control'){const MA=plug('MayraAccess');if(!NATIVE||!MA)return{error:'works only in the Android app'};
     try{if(a.action==='torch_on'||a.action==='torch_off'){const r=await MA.torch({on:a.action==='torch_on'});return r.ok?{status:'done'}:{error:'failed'}}
-      if(a.action==='volume'){const r=await MA.setVolume({level:Math.max(0,Math.min(100,Number(a.level)||0))});return r.ok?{status:'done'}:{error:'failed'}}
+      if(a.action==='volume'){const lv=Math.max(0,Math.min(100,Number(a.level)||0));const r=await MA.setVolume({level:lv,stream:'both'});return r.ok?{status:'done (media and her talking voice)'}:{error:'failed'}}   /* (2026-12-09) her talking voice is on the CALL volume: both go up */
       if(a.action==='quick_settings'){const r=await MA.uiGlobal({action:'quick_settings'});return r.ok?{status:'panel opened',note:'now use ui_read and ui_click on the tile'}:{error:'accessibility is not enabled'}}}
     catch(e){return{error:String(e.message||e)}}return{error:'unknown action'}}
   if(n==='get_weather'){let la,lo,place;
@@ -2981,7 +2981,7 @@ function bgBarge(spk){
     return true;
   }
   // normal mode: silence her at once; the server confirms (interrupted) and the audio is cleared
-  BG.duck=true;try{if(outG&&ctx)outG.gain.setTargetAtTime(+$('vol').value*0.2,ctx.currentTime,0.015)}catch(e){}   /* (2026-12-08) softer, not silent: noise does not cut her words */
+  BG.duck=true;try{if(outG&&ctx)outG.gain.setTargetAtTime(+$('vol').value*0.9,ctx.currentTime,0.05)}catch(e){}   /* (2026-12-10) he heard her volume drop on every noise: barely any dip now */   /* (2026-12-08) softer, not silent: noise does not cut her words */
   clearTimeout(BG.dt);BG.dt=setTimeout(bgUnduck,1700);
   return false;
 }
@@ -9443,7 +9443,7 @@ function egOn(){try{return typeof strOn==='function'&&strOn()&&!(typeof A11M!=='
 /* (2026-12-08, like a person) a loud sound while she speaks does not stop her by itself: she lowers her voice and lets
    Gemini listen for ~1.8 s. Gemini knows real speech from a horn, traffic or music: if he is really talking, Gemini stops
    her ("interrupted") and she listens; if it was only noise, nothing comes and she goes on at her normal volume. */
-function egDuck(){try{BG.duck=true;if(outG&&ctx)outG.gain.setTargetAtTime(+$('vol').value*0.6,ctx.currentTime,0.08);clearTimeout(BG.dt);BG.dt=setTimeout(function(){EG.open=0;bgUnduck()},1800)}catch(e){}}
+function egDuck(){try{BG.duck=true;if(outG&&ctx)outG.gain.setTargetAtTime(+$('vol').value*0.9,ctx.currentTime,0.08);clearTimeout(BG.dt);BG.dt=setTimeout(function(){EG.open=0;bgUnduck()},1800)}catch(e){}}
 const _onMicEG=onMic;
 onMic=function(f){try{if(ctx&&egOn()&&f&&f.length&&next>ctx.currentTime-0.6){
     if(Date.now()<EG.open)return _onMicEG.apply(this,arguments);           // Gemini is listening: let it hear
@@ -10053,9 +10053,9 @@ async function vnAudioNormal(MA){let r=null;
 async function vnPrep(MA){
   const r=await vnAudioNormal(MA);try{if(r&&r.before!=null&&r.before!==0)dbg('voice note: phone was in call mode ('+r.before+') — switched to normal so WhatsApp can record')}catch(e){}
   try{if(VNP.vol==null&&MA&&MA.getVolume){const v=await MA.getVolume();if(v&&v.ok)VNP.vol=v.level}}catch(e){}
-  try{if(MA&&MA.setVolume&&!(VNP.vol!=null&&VNP.vol>=95)){await MA.setVolume({level:100});dbg('voice note: volume set to full'+(VNP.vol!=null?' (was '+VNP.vol+'%)':''))}}catch(e){}}
+  try{if(MA&&MA.setVolume&&!(VNP.vol!=null&&VNP.vol>=68&&VNP.vol<=75)){await MA.setVolume({level:72});dbg('voice note: volume set to 72% for a clean recording'+(VNP.vol!=null?' (was '+VNP.vol+'%)':''))}}catch(e){}}   /* (2026-12-10) 100% made it thin and broken ('ٹیم ٹیم'): the speaker sits right beside WhatsApp's mic */
 async function vnUnprep(){const MA=plug('MayraAccess');
-  try{if(VNP.vol!=null&&VNP.vol<95&&MA&&MA.setVolume){await MA.setVolume({level:VNP.vol});dbg('voice note: volume back to '+VNP.vol+'%')}}catch(e){}VNP.vol=null}
+  try{if(VNP.vol!=null&&MA&&MA.setVolume){await MA.setVolume({level:VNP.vol});dbg('voice note: volume back to '+VNP.vol+'% (as it was)')}}catch(e){}VNP.vol=null}
 const _vnArm1209=vnArm;
 vnArm=async function(MA){
   await vnPrep(MA);await zz(250);
@@ -10360,7 +10360,7 @@ sysExtra=function(){return _sxPRF.apply(this,arguments)+'\nPERFORMING (a ghazal,
    (and can read it from the screen if he opens it there). Songs keep their own song_lookup. ==== */
 const RCT={K:'mayra_recite',c:{},cur:null};try{RCT.c=JSON.parse(localStorage.getItem(RCT.K)||'{}')||{}}catch(e){RCT.c={}}
 try{TOOLS[0].functionDeclarations.push({name:'recite_text',description:'When he asks for a ghazal, nazm, poem, shayari, naat, story, qissa or afsana BY ITS TITLE (or first line / poet), call this FIRST. It finds the original text quietly in the background (nothing opens on the screen) and gives it to you in parts. Recite each part exactly, word for word, performing it with feeling; then at once call again with the next part number, until done:true. Never make up lines.',parameters:{type:'OBJECT',properties:{title:{type:'STRING',description:'the title or first line he said'},poet:{type:'STRING'},kind:{type:'STRING',description:'ghazal, nazm, poem, story, qissa, afsana, naat'},part:{type:'NUMBER',description:'1 for the start, then 2, 3 …'}},required:['title']}})}catch(e){}
-function rctParts(lines){const P=[];let cur=[];for(const l of lines){cur.push(l);if(cur.length>=10&&(l===''||cur.length>=14)){P.push(cur);cur=[]}}if(cur.filter(Boolean).length)P.push(cur);return P.map(p=>p.join('\n').trim()).filter(Boolean)}
+function rctParts(lines){const P=[];let cur=[];for(const l of lines){cur.push(l);if(cur.length>=36&&(l===''||cur.length>=44)){P.push(cur);cur=[]}}if(cur.filter(Boolean).length)P.push(cur);return P.map(p=>p.join('\n').trim()).filter(Boolean)}
 async function rctFind(title,poet,kind){
   const prompt='Find the ORIGINAL published text of this Urdu/Hindi '+(kind||'ghazal or poem')+': «'+title+'»'+(poet?' by '+poet:'')+'. It may be known by its first line.\n'
    +'Reply in exactly this form:\nTITLE: <its real title>\nPOET: <poet or writer, or unknown>\nTEXT:\n<the complete original text in Urdu script, line by line, exactly as published, a blank line between stanzas / sher>\n'
@@ -10706,6 +10706,63 @@ tool=async function(n,a){if(n==='recite_text'&&a&&a.url&&/^https?:\/\//.test(Str
   const paint=function(){const n=rsList().length;$('rsBadge').textContent=n?(n+' Link'):'';};
   try{$('rsTxt').value=localStorage.getItem(RSITE.K)||''}catch(e){}paint();
   $('rsSave').onclick=function(){try{localStorage.setItem(RSITE.K,String($('rsTxt').value||'').trim())}catch(e){}paint();const n=rsList().length;toast(n?('📖 '+n+' Website Save Ho Gayi'):'📖 Koi Sahih Link Nahi Mila (https:// Se Shuru Karein)')}}catch(e){}})();
+
+/* ==== RECITE3 (2026-12-09 night, from his 22:32 log): (1) she read a DIFFERENT poem — he said the title in Roman
+   ("Wo Kehti Hai Suno Jana"), the page check only knew Urdu letters, so the biggest poem on a HamariWeb page was taken.
+   Now a page is used only if it really matches the title (Urdu words in the poem, or the Roman words in the page
+   title / heading / link); otherwise it is skipped. (2) it took 15 s: Gemini was tried first and every free text model
+   said "used up" — now the web comes first (no quota) and Gemini only if one of its models is still free.
+   (3) the whole ghazal comes in one piece (up to ~40 lines), so she does not stop after a few lines. (4) every step is
+   written in the log (blocked site, no match …) so a failure can be seen. ==== */
+function rctRomanWords(t){return String(t||'').toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(w=>w.length>=3&&!/^(the|and|hai|hain|wo|woh|ki|ka|ke|ko|se|ghazal|poetry|nazm)$/.test(w))}
+function rctUrduWords(t){return String(t||'').split(/\s+/).filter(w=>w.length>=2&&/[؀-ۿ]/.test(w)&&!/^(ہے|ہیں|کی|کا|کے|کو|سے|وہ|غزل|نظم)$/.test(w))}
+function rctMatch(html,url,block,titles){const ur=[].concat(...titles.map(rctUrduWords)),ro=[].concat(...titles.map(rctRomanWords));
+  if(!ur.length&&!ro.length)return true;
+  const txt=(block||[]).join(' ');const uHit=ur.length?ur.filter(w=>txt.includes(w)).length/ur.length:0;
+  let head='';try{const d=new DOMParser().parseFromString(String(html),'text/html');head=((d.title||'')+' '+[...d.querySelectorAll('h1,h2')].slice(0,4).map(x=>x.textContent).join(' ')).toLowerCase()}catch(e){}
+  head+=' '+decodeURIComponent(String(url||'')).toLowerCase().replace(/[-_\/.]+/g,' ');
+  const rHit=ro.length?ro.filter(w=>head.includes(w)).length/ro.length:0;
+  return uHit>=0.5||rHit>=0.6}
+async function rctGet(u){return await Promise.race([newsGetText(u),new Promise((_,j)=>setTimeout(()=>j(new Error('slow')),7000))])}
+rctFromPages=async function(links,title,max){const titles=[title].concat(RSITE.titles||[]);let best=null,src='';
+  for(const u of links.slice(0,max||4)){let h='';try{h=await rctGet(u)}catch(e){dbg('recite: '+rsDomain(u)+' did not open ('+(e.message||e).toString().slice(0,40)+')');continue}
+    if(/captcha|unusual traffic|are you a robot|cf-challenge|Just a moment/i.test(h.slice(0,20000))){dbg('recite: '+rsDomain(u)+' blocked the app (robot check)');continue}
+    const blk=rctBestBlock(rctPageLines(h),title);
+    if(!blk){dbg('recite: '+rsDomain(u)+' opened, but no Urdu poem text on it');continue}
+    if(!rctMatch(h,u,blk,titles)){dbg('recite: '+rsDomain(u)+' has a poem, but not this one — skipped');continue}
+    if(!best||blk.length>best.length){best=blk;src=rsDomain(u)}if(best.length>=8)break}
+  if(!best)return null;const lines=[];best.forEach((l,i)=>{lines.push(l);if(i%2===1)lines.push('')});
+  return{title:'',poet:'',src:src,parts:rctParts(lines),cut:false}};
+/* order: his sites → the web → Gemini (only if a free text model is left) */
+rctFind=async function(title,poet,kind){const direct=RSITE.direct||'';const t0=Date.now();
+  const q=[title].concat(RSITE.titles||[]).filter(Boolean);
+  try{if(direct||rsList().length){const r=await Promise.race([rctSites(title,kind,direct),zz(20000).then(()=>null)]);if(r){r.title=title;dbg('recite: found on his site '+r.src+' in '+((Date.now()-t0)/1000).toFixed(1)+'s');return r}dbg('recite: not on his sites')}}catch(e){}
+  for(const tt of q){try{const w=await Promise.race([rctWeb(tt,kind),zz(18000).then(()=>({none:true,why:'web slow'}))]);if(w&&!w.none){w.title=title;dbg('recite: found on '+w.src+' in '+((Date.now()-t0)/1000).toFixed(1)+'s');return w}}catch(e){}}
+  const free=GEM_MODELS.some(m=>!gqOut(gemKey(),m));
+  if(free){dbg('recite: not on the web — asking Gemini');try{const r=await _rctFind0(title,poet,kind);if(r&&!r.none)return r}catch(e){}}
+  else dbg('recite: Gemini text models are used up today — not asked');
+  return{none:true,why:'not found on his sites, the web'+(free?' or Gemini':'')}};
+/* poems saved before this check could be the wrong ones: forget them once */
+try{if(!localStorage.getItem('mayra_recite_v3')){RCT.c={};localStorage.removeItem(RCT.K);localStorage.setItem('mayra_recite_v3','1')}}catch(e){}
+/* Urdu-letter title too, so pages can be matched whatever script he used */
+try{const d=TOOLS[0].functionDeclarations.find(f=>f.name==='recite_text');if(d){d.parameters.properties.title_urdu={type:'STRING',description:'the same title written in Urdu letters (always fill it)'};d.parameters.properties.title_roman={type:'STRING',description:'the same title in Roman/English letters (always fill it)'};
+  d.description+=' Always give the title in both Urdu letters (title_urdu) and Roman letters (title_roman). Recite ALL the text you get, from its first line to its last, without stopping or asking anything in between.'}}catch(e){}
+const _toolR3=tool;
+tool=async function(n,a){if(n==='recite_text'&&a){RSITE.titles=[a.title_urdu,a.title_roman].filter(x=>x&&String(x).trim()&&String(x).trim()!==String(a.title||'').trim())}
+  const r=await _toolR3.apply(this,arguments);
+  try{if(n==='recite_text'&&r&&r.found){r.how=r.how.replace('Recite THIS text exactly','Recite ALL of this text exactly, from its FIRST line to its LAST line in order')}}catch(e){}
+  return r};
+
+/* ==== VOLFULL (2026-12-10): "her volume should stay full". During a talk her voice plays on the phone's CALL volume
+   (call mode), which "volume 100" never touched — so he asked three times and she stayed quiet. Now, when a talk starts,
+   the call volume goes to full once (his media volume is not touched), and she never turns any volume down by herself. ==== */
+const _startVF=start;
+start=async function(){const r=await _startVF.apply(this,arguments);
+  setTimeout(async function(){try{const MA=plug('MayraAccess');if(!live||!NATIVE||!MA||!MA.setVolume)return;let c=null;try{const v=await MA.getVolume();c=v&&v.call}catch(e){}
+    if(c==null||c<95){await MA.setVolume({level:100,stream:'call'});dbg('volume: her talking voice (call volume) set to full'+(c!=null?' (was '+c+'%)':''))}}catch(e){}},2500);
+  return r};
+const _sxVF=sysExtra;
+sysExtra=function(){return _sxVF.apply(this,arguments)+'\nVOLUME: never turn the phone volume down by yourself. Only change it when he clearly asks (and "full / pura / tez" means 100).'};
 /* every tool call is logged here, as the outermost layer */
 const _logT=tool;
 tool=async function(n,a){
