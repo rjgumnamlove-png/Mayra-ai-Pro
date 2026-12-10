@@ -4528,10 +4528,10 @@ function recUntap(){try{REC.nodes.forEach(function(n){try{n.onaudioprocess=null}
 function recPush(a){REC.chunks.push(a);REC.len+=a.length;REC.total+=a.length}
 function recTap(){
   if(!REC.on||!ctx||!an||ctx.state==='closed')return;
-  if(REC.ctx===ctx&&REC.an===an&&REC.src===src)return;
+  if(REC.ctx===ctx&&REC.an===an&&REC.src===src&&REC.fxo===((window.__psFxOut&&window.__psFxOut.context===ctx)?window.__psFxOut:null))return;
   recUntap();
   try{
-    const mix=ctx.createGain();an.connect(mix);           // Mayra (taken before the volume knob, so muting the speaker does not empty the file)
+    const fxo=(window.__psFxOut&&window.__psFxOut.context===ctx)?window.__psFxOut:null;const mix=ctx.createGain();(fxo||an).connect(mix);   // a character's voice colour (if any) is recorded as heard           // Mayra (taken before the volume knob, so muting the speaker does not empty the file)
     if(src){const mg=ctx.createGain();mg.gain.value=1.3;src.connect(mg);mg.connect(mix);REC.nodes.push(mg)}
     const sp=ctx.createScriptProcessor(4096,1,1),z=ctx.createGain();z.gain.value=0;
     mix.connect(sp);sp.connect(z);z.connect(ctx.destination);
@@ -4549,7 +4549,7 @@ function recTap(){
       recPush(out.subarray(0,k));
       if(REC.len>=REC.rate*10)recFlush();
     };
-    REC.nodes.push(mix,sp,z);REC.ctx=ctx;REC.an=an;REC.src=src;
+    REC.nodes.push(mix,sp,z);REC.ctx=ctx;REC.an=an;REC.src=src;REC.fxo=fxo;
     dbg('recording: tapped audio at '+ctx.sampleRate+' Hz');
   }catch(e){dbg('recording: tap failed '+(e.message||e))}
 }
@@ -4652,7 +4652,7 @@ function recUi(){
 }
 setInterval(function(){try{if(REC.on)recTap();recUi()}catch(e){}},500);
 try{const V=recVideo();if(V&&V.addListener)V.addListener('recStopped',function(){if(REC.on&&REC.mode==='video'){dbg('recording: stopped from Android');recStop()}})}catch(e){}
-try{const _clRec=cleanup;cleanup=function(){if(REC.on&&stopping){try{recStop()}catch(e){}}else if(REC.on){recUntap()}return _clRec.apply(this,arguments)}}catch(e){}
+try{const _clRec=cleanup;cleanup=function(){if(REC.on){recUntap()}return _clRec.apply(this,arguments)}}catch(e){}   // (2026-12-10) the end of a call never stops a recording: only his stop does
 try{TOOLS[0].functionDeclarations.push({name:'record_conversation',description:'Start or stop recording: a video of the phone screen with your voice and the user\'s voice, saved in the gallery (Movies/Mayra). Works right where he is — inside any app or a game too; he never has to go back into Mayra. Use when he asks to record ("recording start karo", "yahan se record karo") or to stop ("recording band karo"). On start Android shows its "Start now" permission over the current screen (you tap it yourself when Accessibility is on). action = start or stop.',parameters:{type:O,properties:{action:{type:S,description:'start or stop'}},required:['action']}})}catch(e){}
 const _toolRec=tool;
 tool=async function(n,a){
@@ -11135,7 +11135,8 @@ try{const D=TOOLS[0].functionDeclarations;D.push({name:'set_persona_mood',descri
 
 
 /* ---- switching with a farewell: the current voice says goodbye, then the entrance plays and the call restarts in the new voice ---- */
-let PSW=null;
+let PSW=null,PS_KEEPREC=0;
+
 function psAfterBye(m,t0,ho){
   if(PSW)clearInterval(PSW);
   PSW=setInterval(function(){const now=Date.now();
@@ -11144,7 +11145,7 @@ function psAfterBye(m,t0,ho){
     const spoke=lastModelAudio>t0,quiet=now-lastModelAudio>900;
     if((spoke&&quiet&&!playing&&now-t0>1500)||(!spoke&&now-t0>7000)||now-t0>16000||!live){clearInterval(PSW);PSW=null;psHand(false);
       const from=$('mode').value;PSX.handoff=Object.assign({from:from,to:m,at:Date.now()},ho||{});psSaveX();dbg('persona: CHARACTER_HANDOFF '+from+' → '+m+(ho&&ho.kind?' ('+ho.kind+')':''));
-      const go=function(){swPending={mode:m,subject:'',teacher:'',at:0};swRun()};
+      const go=function(){PS_KEEPREC=Date.now();swPending={mode:m,subject:'',teacher:'',at:0};swRun()};
       if(PS[from])psExit(from,go);else go()}},200)}
 function psSwitch(m){
   const cur=$('mode').value;if(m===cur)return;
@@ -11293,7 +11294,7 @@ const PSI={last:0,raf:0,hideT:0,ac:null,nb:null};
 function psAC(){try{const C=PSI.ac=PSI.ac||new (window.AudioContext||window.webkitAudioContext)();if(C.state!=='running')C.resume().catch(()=>{});
   if(!PSI.nb){const b=C.createBuffer(1,C.sampleRate,C.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;PSI.nb=b}return C}catch(e){return null}}
 function psSfx(k){const C=psAC();if(!C)return;try{
-  const t0=C.currentTime+.03,M=C.createGain();M.gain.value=.55;const cp=C.createDynamicsCompressor();M.connect(cp);cp.connect(C.destination);
+  const t0=C.currentTime+.03,M=C.createGain();M.gain.value=.55;const cp=C.createDynamicsCompressor();M.connect(cp);cp.connect(C.destination);psRecFeed(C,cp);
   const env=(g,at,a,peak,d,end)=>{g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(peak,at+a);g.gain.exponentialRampToValueAtTime(.0001,at+a+d);if(end)g.gain.setValueAtTime(0,end)};
   const osc=(type,f,at,dur,peak,a,f2,dest)=>{const o=C.createOscillator(),g=C.createGain();o.type=type;o.frequency.setValueAtTime(f,at);if(f2)o.frequency.exponentialRampToValueAtTime(f2,at+dur);env(g,at,a||.005,peak,dur);o.connect(g);g.connect(dest||M);o.start(at);o.stop(at+(a||.005)+dur+.05);return o};
   const noise=(at,dur,peak,ftype,f1,f2,q,a)=>{const s=C.createBufferSource(),f=C.createBiquadFilter(),g=C.createGain();s.buffer=PSI.nb;s.loop=true;f.type=ftype;f.Q.value=q||1;f.frequency.setValueAtTime(f1,at);if(f2)f.frequency.exponentialRampToValueAtTime(f2,at+dur);env(g,at,a||.01,peak,dur);s.connect(f);f.connect(g);g.connect(M);s.start(at);s.stop(at+(a||.01)+dur+.05)};
@@ -11333,10 +11334,10 @@ function psSnd(kind,k){const base=(k==='gf'?'mayra':String((PS_DEF[k]||{}).name|
   const fb=function(){if(kind==='in')psSfx(k);else psSfxOut(k)};
   const src=PS_SFXDATA[base]||(PS_SFXMISS[base]?'':'sfx/'+base+'.mp3');
   if(!src){fb();return}
-  try{let done=false;const au=new Audio(src);au.volume=1;
+  try{let done=false;const au=new Audio(src);au.volume=1;try{const C=psAC();if(C&&typeof REC!=='undefined'&&REC.on){const ms=C.createMediaElementSource(au);ms.connect(C.destination);psRecFeed(C,ms)}}catch(x){}
     const miss=function(){if(done)return;done=true;if(!PS_SFXDATA[base])PS_SFXMISS[base]=1;fb()};
     au.onerror=miss;const pr=au.play();if(pr&&pr.then)pr.then(function(){done=true}).catch(miss);setTimeout(function(){if(!done&&au.paused)miss()},900)}catch(e){fb()}}
-function psSfxOut(k){const C=psAC();if(!C)return;try{const t0=C.currentTime+.02,M=C.createGain();M.gain.value=.5;const cp=C.createDynamicsCompressor();M.connect(cp);cp.connect(C.destination);
+function psSfxOut(k){const C=psAC();if(!C)return;try{const t0=C.currentTime+.02,M=C.createGain();M.gain.value=.5;const cp=C.createDynamicsCompressor();M.connect(cp);cp.connect(C.destination);psRecFeed(C,cp);
   const o=C.createOscillator(),g=C.createGain(),f=C.createBiquadFilter();o.type=k==='sn'?'triangle':'sawtooth';const f0={sn:520,bz:300,sh:160}[k]||400;o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f0/9,t0+.8);
   f.type='lowpass';f.frequency.setValueAtTime(3000,t0);f.frequency.exponentialRampToValueAtTime(120,t0+.8);g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(.35,t0+.03);g.gain.exponentialRampToValueAtTime(.0001,t0+.9);o.connect(f);f.connect(g);g.connect(M);o.start(t0);o.stop(t0+1);
   const s=C.createBufferSource(),nf=C.createBiquadFilter(),ng=C.createGain();s.buffer=PSI.nb;s.loop=true;nf.type='bandpass';nf.frequency.setValueAtTime(4000,t0);nf.frequency.exponentialRampToValueAtTime(200,t0+.7);ng.gain.setValueAtTime(.0001,t0);ng.gain.linearRampToValueAtTime(k==='bz'?.3:.15,t0+.05);ng.gain.exponentialRampToValueAtTime(.0001,t0+.75);s.connect(nf);nf.connect(ng);ng.connect(M);s.start(t0);s.stop(t0+.8);
@@ -11606,19 +11607,21 @@ function psFxWire(force){try{
   if(!PS[$('mode').value]&&PSFX.an!==an){PSFX.ctx=ctx;PSFX.an=an;PSFX.mode=$('mode').value;PSFX.nodes=[];return}   // Mayra's own sound chain is never touched
   if(PSFX.an===an){try{an.disconnect(outG)}catch(e){}PSFX.nodes.forEach(n=>{try{an.disconnect(n)}catch(e){}try{n.disconnect()}catch(e){}try{if(n.stop)n.stop()}catch(e){}})}else{try{an.disconnect(outG)}catch(e){}}PSFX.nodes=[];
   PSFX.ctx=ctx;PSFX.an=an;PSFX.mode=$('mode').value;const m=PSFX.mode;
+  window.__psFxOut=null;
   if(!PS[m]||!psFxOn()||m==='sn'){an.connect(outG);return}
+  const OUT=ctx.createGain();OUT.connect(outG);window.__psFxOut=OUT;
   if(m==='bz'){   // TOOFAN: heavier and gritty: more low end, a little warm distortion in parallel, a faint metallic edge
     const ls=ctx.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=150;ls.gain.value=4;
     const ws=ctx.createWaveShaper(),cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(3.2*x)/Math.tanh(3.2)}ws.curve=cv;ws.oversample='2x';
     const wsG=ctx.createGain();wsG.gain.value=.22;const wsLp=ctx.createBiquadFilter();wsLp.type='lowpass';wsLp.frequency.value=3800;
     const d=ctx.createDelay(.05);d.delayTime.value=.009;const fb=ctx.createGain();fb.gain.value=.2;const wet=ctx.createGain();wet.gain.value=.1;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=700;
-    an.connect(ls);ls.connect(outG);ls.connect(ws);ws.connect(wsLp);wsLp.connect(wsG);wsG.connect(outG);
-    ls.connect(hp);hp.connect(d);d.connect(fb);fb.connect(d);d.connect(wet);wet.connect(outG);PSFX.nodes=[ls,ws,wsLp,wsG,d,fb,wet,hp]}
+    an.connect(ls);ls.connect(OUT);ls.connect(ws);ws.connect(wsLp);wsLp.connect(wsG);wsG.connect(OUT);
+    ls.connect(hp);hp.connect(d);d.connect(fb);fb.connect(d);d.connect(wet);wet.connect(OUT);PSFX.nodes=[ls,ws,wsLp,wsG,d,fb,wet,hp,OUT]}
   else if(m==='sh'){   // JINNI: deeper and darker, with a faint second voice under it (a slow, dark doubling)
     const ls=ctx.createBiquadFilter();ls.type='lowshelf';ls.frequency.value=170;ls.gain.value=6.5;const hs=ctx.createBiquadFilter();hs.type='highshelf';hs.frequency.value=3500;hs.gain.value=-4;
     const dl=ctx.createDelay(.06);dl.delayTime.value=.024;const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=.23;lg.gain.value=.005;lfo.connect(lg);lg.connect(dl.delayTime);lfo.start();
     const dlp=ctx.createBiquadFilter();dlp.type='lowpass';dlp.frequency.value=1500;const dw=ctx.createGain();dw.gain.value=.3;
-    an.connect(ls);ls.connect(hs);hs.connect(outG);hs.connect(dl);dl.connect(dlp);dlp.connect(dw);dw.connect(outG);PSFX.nodes=[ls,hs,dl,lfo,lg,dlp,dw]}
+    an.connect(ls);ls.connect(hs);hs.connect(OUT);hs.connect(dl);dl.connect(dlp);dlp.connect(dw);dw.connect(OUT);PSFX.nodes=[ls,hs,dl,lfo,lg,dlp,dw,OUT]}
   dbg('persona voice colour: '+m+(PSFX.nodes.length?' on':' off'))}catch(e){try{an&&outG&&an.connect(outG)}catch(x){}}}
 setInterval(function(){if(live)psFxWire(false)},700);
 (function(){try{const st=document.createElement('style');st.textContent='#psNames{margin:10px 0 2px;padding:10px 12px;border-radius:14px;background:linear-gradient(180deg,#141a2e,#0d0f1c);border:1px solid #3ec8ff55;direction:ltr}#psNames .h{font-size:12.5px;font-weight:800;color:#9fdcff;margin-bottom:6px}#psNames .h small{display:block;font-weight:600;color:#a9b3d6;font-size:10.5px;margin-top:2px}#psNames label{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:11px;color:#cfe;font-weight:700;letter-spacing:.06em}#psNames label i{width:10px;height:10px;border-radius:50%;flex-shrink:0}#psNames input{flex:1;min-width:0;background:#0006;border:1px solid #ffffff2a;border-radius:9px;color:#fff;padding:7px 9px;font:inherit;font-size:13px}';document.head.appendChild(st);
@@ -11826,6 +11829,42 @@ psNetDraw=function(v){const P=PS[$('mode').value];if(!P)return;PSD.net.push(v);P
   c.strokeStyle=pcHex(P.c1,.35);c.lineWidth=5;c.lineJoin='round';c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();
   c.strokeStyle=P.c2;c.lineWidth=1.6;c.stroke();const l=pts[pts.length-1];c.fillStyle='#fff';c.beginPath();c.arc(l[0]-2,l[1],2.4,0,6.3);c.fill()};
 
+/* ---- recording v2 (2026-12-10): one recorder that never stops by itself. It runs in its own audio engine (the same
+   one that plays the entrance sounds), so it keeps going between calls and through character switches. Into it go:
+   the call (her voice as heard, with any voice colour, and his voice) while a call is on; his voice from the phone's
+   mic while no call is on; and every entrance, exit and switch sound. Only his own stop (button or by voice) ends it. ---- */
+const R2={C:null,bus:null,sp:null,z:null,call:null,mic:null,micBusy:false};
+function psRecFeed(C,node){try{if(REC.on&&R2.bus&&R2.C===C)node.connect(R2.bus)}catch(e){}}
+function r2Writer(){const C=psAC();if(!C)return null;if(C.state!=='running')C.resume().catch(()=>{});
+  if(R2.C===C&&R2.sp)return C;r2DropAll();R2.C=C;
+  const bus=C.createGain(),sp=C.createScriptProcessor(4096,1,1),z=C.createGain();z.gain.value=0;bus.connect(sp);sp.connect(z);z.connect(C.destination);
+  const step=C.sampleRate/REC.rate;let ph=0;
+  sp.onaudioprocess=function(e){if(!REC.on)return;const d=e.inputBuffer.getChannelData(0);
+    const want=Math.floor((Date.now()-REC.t0)/1000*REC.rate-d.length/step);
+    if(want-REC.total>REC.rate*0.25)recPush(new Int16Array(Math.min(want-REC.total,REC.rate*600)));
+    const out=new Int16Array(Math.ceil(d.length/step)+2);let k=0;
+    while(ph<d.length){const a=Math.floor(ph),b=Math.min(d.length,Math.floor(ph+step));let s=0,c=0;for(let i=a;i<b;i++){s+=d[i];c++}
+      let v=c?s/c:d[a];v=v>1?1:v<-1?-1:v;out[k++]=v*32767;ph+=step}
+    ph-=d.length;recPush(out.subarray(0,k));if(REC.len>=REC.rate*10)recFlush()};
+  R2.bus=bus;R2.sp=sp;R2.z=z;dbg('recording: recorder running at '+C.sampleRate+' Hz');return C}
+function r2DropCall(){const c=R2.call;if(!c)return;R2.call=null;try{c.nodes.forEach(n=>{try{n.disconnect()}catch(e){}})}catch(e){}try{c.dst.stream.getTracks().forEach(t=>t.stop())}catch(e){}}
+function r2DropMic(){const m=R2.mic;if(!m)return;R2.mic=null;try{m.g.disconnect();m.s.disconnect()}catch(e){}try{m.st.getTracks().forEach(t=>t.stop())}catch(e){}dbg('recording: phone mic closed')}
+function r2DropAll(){r2DropCall();r2DropMic();try{R2.sp&&(R2.sp.onaudioprocess=null);R2.bus&&R2.bus.disconnect();R2.sp&&R2.sp.disconnect();R2.z&&R2.z.disconnect()}catch(e){}R2.bus=R2.sp=R2.z=null;R2.C=null}
+recTap=function(){if(!REC.on)return;const C=r2Writer();if(!C||!R2.bus)return;
+  const onCall=live&&ctx&&ctx.state!=='closed'&&an;
+  if(onCall){r2DropMic();
+    const fxo=(window.__psFxOut&&window.__psFxOut.context===ctx)?window.__psFxOut:null,c=R2.call;
+    if(c&&c.ctx===ctx&&c.an===an&&c.src===src&&c.fxo===fxo)return;r2DropCall();
+    try{const mix=ctx.createGain();(fxo||an).connect(mix);const nodes=[mix];if(src){const mg=ctx.createGain();mg.gain.value=1.3;src.connect(mg);mg.connect(mix);nodes.push(mg)}
+      const dst=ctx.createMediaStreamDestination();mix.connect(dst);const ms=C.createMediaStreamSource(dst.stream);ms.connect(R2.bus);nodes.push(dst,ms);
+      R2.call={ctx:ctx,an:an,src:src,fxo:fxo,dst:dst,nodes:nodes};REC.ctx=ctx;REC.an=an;REC.src=src;dbg('recording: call voices joined')}catch(e){dbg('recording: call tap failed '+(e.message||e))}
+  }else{r2DropCall();REC.ctx=REC.an=REC.src=null;
+    if(!R2.mic&&!R2.micBusy&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){R2.micBusy=true;
+      navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(st){R2.micBusy=false;
+        if(!REC.on||live||R2.C!==C){st.getTracks().forEach(t=>t.stop());return}
+        const s=C.createMediaStreamSource(st),g=C.createGain();g.gain.value=1.2;s.connect(g);g.connect(R2.bus);R2.mic={st:st,s:s,g:g};dbg('recording: no call, recording from the phone mic')
+      }).catch(function(e){R2.micBusy=false;dbg('recording: phone mic not available '+(e&&e.message||e))})}}};
+recUntap=function(){r2DropCall();r2DropMic();if(!REC.on)r2DropAll()};
 psNames();
 psLockSync();
 psHud();
