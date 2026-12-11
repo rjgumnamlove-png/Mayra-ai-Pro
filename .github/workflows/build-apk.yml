@@ -2,7 +2,7 @@ name: Build Mayra APK
 on:
   workflow_dispatch:
 env:
-  APP_VERSION: "1.6"
+  APP_VERSION: "1.7"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,6 +54,16 @@ jobs:
           # Gradle downloads its build libraries from Google and Maven Central. If a download fails, the build
           # waits and tries again (up to three times, with fresh downloads), and prints the first errors each time.
           gradle_build() {
+            # (2026-12-11) Maven Central answered "429 Too Many Requests" to GitHub's machines. Google's copy of Maven
+            # Central is put FIRST for every part of the build (also the plugins that list their own repositories),
+            # so the libraries come from Google and Maven Central is only the last resort.
+            mkdir -p ~/.gradle/init.d
+            printf '%s\n' \
+              "def gcs = 'https://maven-central.storage-download.googleapis.com/maven2/'" \
+              "allprojects {" \
+              "  buildscript { repositories { maven { url gcs } } }" \
+              "  repositories { maven { url gcs } }" \
+              "}" > ~/.gradle/init.d/mayra-mirror.gradle
             export GRADLE_OPTS="-Dorg.gradle.internal.http.connectionTimeout=180000 -Dorg.gradle.internal.http.socketTimeout=180000"
             ./gradlew assembleDebug --no-daemon > ../gradle-debug.log 2>&1 && return 0
             echo "GRADLE: try 1 failed. The first errors are:"
