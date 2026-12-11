@@ -11979,10 +11979,114 @@ function psJvPlace(){const v=PSJV.v,cw=document.querySelector('#psHud .ps-cw');i
   v.style.top=Math.round(r.top+r.height/2-vh*.42)+'px'}
 function psJvSync(){try{const want=document.body.classList.contains('ps-on')&&$('mode').value==='sh'&&!document.hidden&&(typeof PSBG==='undefined'||PSBG.on!==false);
   if(want){const v=psJvMake();if(!v)return;psJvPlace();if(v.playbackRate!==.8)v.playbackRate=.8;   // a little slower (he asked): the eyes open slowly, more royal
-    if(v.paused){const p=v.play();if(p&&p.catch)p.catch(()=>{})}v.style.opacity='.42';PSJV.on=true}
+    if(v.paused){const p=v.play();if(p&&p.catch)p.catch(()=>{})}v.style.opacity='.62';PSJV.on=true}
   else if(PSJV.v&&PSJV.on){PSJV.on=false;PSJV.v.style.opacity='0';const v=PSJV.v;setTimeout(()=>{if(!PSJV.on)try{v.pause()}catch(e){}},1300)}}catch(e){}}
 setInterval(psJvSync,700);addEventListener('resize',()=>{try{psJvPlace()}catch(e){}});document.addEventListener('visibilitychange',psJvSync);
 
+/* ==== BGTASK (2026-12-11, his request): long phone jobs run in the background, she keeps talking ====
+   • Play Store updates / install, YouTube "search and play", YouTube SEO: if the job is not done in 2.5 s, she gets
+     "started" at once and can talk with him; the result comes to her by itself as [TASK DONE] when she is quiet.
+   • "What are you doing?" → task_status (the live step). "Stop it" → task_control stop (the next screen action is blocked).
+   • While a job uses the screen, another screen action is held back (no clashing taps).
+   • YouTube: a search is not playing. Now she taps the best real video (not an ad, not a Short) and checks the player is open.
+   • When she goes into another app for a job, screen sharing turns on by itself (no more guessing blind). */
+const BGT={cur:null,seq:0,last:null};
+const BGT_WAIT={};
+function bgtLabel(n,a){a=a||{};
+  if(n==='phone_more')return a.action==='install_app'?'installing "'+String(a.name||'')+'" from the Play Store':(a.update_all?'updating all apps in the Play Store':'checking app updates in the Play Store');
+  if(n==='youtube')return 'finding and playing "'+String(a.query||'')+'" on YouTube';
+  if(n==='youtube_seo')return 'changing the YouTube video title, description and tags';
+  return n}
+function bgtEligible(n,a){a=a||{};
+  return (n==='phone_more'&&/^(app_updates|install_app)$/.test(String(a.action||'')))||(n==='youtube'&&!!String(a.query||'').trim())||n==='youtube_seo'}
+const BGT_SCREEN=/^(ui_click|ui_tap_at|ui_double_tap|ui_swipe|ui_scroll|ui_type|tap_and_type|open_app|phone_more|youtube|youtube_seo|open_google|skip_ad|whatsapp_chat|whatsapp_voice|open_whatsapp|whatsapp_rows)$/;
+function bgtStatus(){const T=BGT.cur||BGT.last;if(!T)return{running:false,note:'No phone job is running now.'};
+  const o={running:!T.done,task:T.label,seconds:Math.round(((T.done?T.end:Date.now())-T.start)/1000),steps_done:T.steps.slice(-5)};
+  if(T.done){o.finished=true;o.result=T.short||'';if(T.cancel)o.stopped=true}
+  else o.note='Still working on it. Tell him honestly what the last step was; do not guess the result.';
+  return o}
+function bgtShort(r){try{const s=JSON.stringify(r);return s.length>700?s.slice(0,700)+'…':s}catch(e){return String(r)}}
+async function bgtDeliver(T){
+  if(T.cancel){dbg('task: "'+T.label+'" has stopped (she already told him)');return}
+  const t0=Date.now();
+  while(Date.now()-t0<30000){
+    let busy=false;try{busy=(nodes&&nodes.length>0)||(ctx&&next>ctx.currentTime+.05)||Date.now()-lastModelAudio<1200}catch(e){}
+    if(live&&!busy)break;await zz(400)}
+  if(T.cancel){dbg('task: "'+T.label+'" has stopped (she already told him)');return}
+  if(!live){dbg('task: "'+T.label+'" finished while the call was off — not told');return}
+  const txt=T.cancel?'[TASK STOPPED] The job "'+T.label+'" was stopped as he asked. Tell him in one short line, in your own character.'
+    :'[TASK DONE] The job "'+T.label+'" has finished. Result: '+T.short+' Tell him the real result now in one or two short lines, in your own character (say only what this result shows).';
+  dbg('task: done — "'+T.label+'" ('+Math.round((T.end-T.start)/1000)+' s), telling her');
+  try{send({realtimeInput:{text:txt}})}catch(e){}}
+/* stop: the next screen action of a stopped job throws, so the job ends at once */
+const BGT_ACT=new Set(['uiClick','uiTapAt','uiSwipe','uiGlobal','uiType','uiSetText','openApp','openUri','uiLongPress','uiDoubleTap','uiRead','uiMap']);
+function bgtWrapMA(){try{const P=window.Capacitor&&Capacitor.Plugins;if(!P||!P.MayraAccess||P.MayraAccess.__bgt)return;const O=P.MayraAccess;
+  const W=new Proxy(O,{get(t,k){if(k==='__bgt')return true;const v=t[k];
+    if(typeof v==='function'&&BGT_ACT.has(k))return function(){const T=BGT.cur;if(T&&T.cancel&&!T.done)return Promise.reject(new Error('stopped: he asked to stop this job'));return v.apply(t,arguments)};
+    return v}});
+  P.MayraAccess=W;if(P.MayraAccess!==W)dbg('task: stop guard could not be put on the screen actions')}catch(e){}}
+bgtWrapMA();setTimeout(bgtWrapMA,3000);
+/* her debug lines while a job runs = the job's steps (for "what are you doing?") */
+const _bgtDbg=dbg;
+dbg=function(t){try{const T=BGT.cur;if(T&&!T.done){const s=String(t);if(/^(play store|youtube|ui_tap_at|open app|tap|screen|eyes: he moved|whatsapp search|seo)/i.test(s)&&!/^task:/.test(s))T.steps.push(s.slice(0,110))}}catch(e){}
+  return _bgtDbg.apply(this,arguments)};
+/* YouTube: search → tap the best real video → check the player */
+const YT_PLAY_RX=/chala|chalao|chalaa|play|laga|lagao|suna|sunao|baja|bajao|چلا|چلاؤ|لگا|لگاؤ|سنا|سناؤ|بجا|پلے|شغل|تشغيل|चला|बजा|सुना/i;
+const YT_ONLY_SEARCH_RX=/search|sirf\s*(dhoond|talash)|dhoond|talash|تلاش|ڈھونڈ|سرچ|ابحث/i;
+function ytWantPlay(a){if(a.play===true)return true;if(a.play===false)return false;
+  let said='';try{said=((typeof heardRecent==='function'?heardRecent(60000):'')+' '+String(tu||''))}catch(e){}
+  if(YT_PLAY_RX.test(said))return true;if(YT_ONLY_SEARCH_RX.test(said))return false;return true}
+function ytCands(items,q){const words=String(q||'').toLowerCase().split(/\s+/).filter(w=>w.length>1);
+  return items.map(x=>{const d=String(x.desc||x.text||'');return{x,d}}).filter(o=>o.x.y>=10&&o.x.y<=92&&o.d.length>8
+      &&/views|play video|\b\d+:\d\d\b|\d+\s*(minutes?|seconds?|hours?)\b|منٹ|ویوز|مشاہدات|مشاهدة/i.test(o.d)
+      &&!/sponsored|\bad\b|·\s*ad\b|advert|play short|\bshorts?\b|^go to channel|subscribers\b(?!.*views)/i.test(o.d))
+    .map(o=>{const L=o.d.toLowerCase();let sc=0;for(const w of words)if(L.includes(w))sc+=2;sc-=o.x.y/50;return Object.assign(o,{sc})})
+    .sort((p,q2)=>q2.sc-p.sc)}
+const YT_PLAYER_RX=/pause video|play video\b.*player|elapsed of|seconds? of \d|minimi[sz]e|video player|skip ad|ad\s*·|expand mini ?player|enter full ?screen|full screen|more options.*player|autoplay is (on|off)/i;
+async function ytPlay(q,first){const MA=plug('MayraAccess');if(!(NATIVE&&MA&&(MA.uiMap||MA.uiRead)))return null;
+  let c=[],m={items:[]};const t0=Date.now();
+  while(Date.now()-t0<9000){try{m=await getMap(MA)}catch(e){}c=ytCands(m.items||[],q);if(c.length)break;await zz(600)}
+  if(!c.length){dbg('youtube: no video in the results could be read');return{playing:false,on_screen:'search results (no video could be read from the screen)',next:'Look at the newest picture and tap the first real video (not an ad). Say it plays only after a tool result shows the player.'}}
+  for(let k=0;k<Math.min(2,c.length);k++){const o=c[k],title=o.d.split(/\s+-\s+|,\s*\d/)[0].slice(0,90);
+    try{await MA.uiTapAt({x:o.x.x,y:o.x.y})}catch(e){if(/stopped/.test(String(e&&e.message)))throw e}
+    dbg('youtube: tapped the video "'+title+'"');
+    const t1=Date.now();
+    while(Date.now()-t1<7000){await zz(700);let mm={items:[]};try{mm=await getMap(MA)}catch(e){}
+      const tx=(mm.items||[]).map(x=>String(x.desc||'')+' '+String(x.text||'')).join(' | ');
+      if(YT_PLAYER_RX.test(tx)||(!ytCands(mm.items||[],q).length&&/youtube/.test(String(mm.app||'youtube'))&&(mm.items||[]).length>3&&Date.now()-t1>2500&&/subscribe|like|share|comments?/i.test(tx))){
+        const ad=/skip ad|ad\s*·|sponsored/i.test(tx);dbg('youtube: the player is open'+(ad?' (an ad plays first)':''));
+        return{playing:true,video:title,ad_first:ad,note:ad?'The video is open; an ad plays first and is skipped by itself when the Skip button shows.':'The video is open and playing.'}}}
+    dbg('youtube: no player seen after the tap'+(k===0&&c.length>1?' — trying the next video':''))}
+  return{playing:'not confirmed',next:'The tap did not open a player that can be seen. Look at the newest picture; tap the video once more if the list is still there. Do not say it is playing.'}}
+try{TOOLS[0].functionDeclarations.push(
+  {name:'task_status',description:'What the phone job running in the background is doing right now (its last steps), or its result if it finished. Use it when he asks "kya kar rahi ho / kahan tak pahuncha / kitna kaam reh gaya" while a job runs.',parameters:{type:'OBJECT',properties:{}}},
+  {name:'task_control',description:'Stop the phone job running in the background. Only when he clearly asks to stop / cancel it ("ruk jao", "band karo", "cancel karo"); never for a normal question.',parameters:{type:'OBJECT',properties:{action:{type:'STRING',description:'stop'}}}});
+  for(const d of TOOLS[0].functionDeclarations)if(d.name==='youtube'&&d.parameters&&d.parameters.properties&&!d.parameters.properties.play){d.parameters.properties.play={type:'BOOLEAN',description:'true = also play the best video (default when he says chala do / play / suna do); false = only show the search results'};d.description='Open YouTube; with a query it searches and, when he wants it played, taps the best real video and checks that it plays'}}catch(e){}
+const _bgtTool=tool;
+tool=async function(n,a){a=a||{};
+  if(n==='task_status')return bgtStatus();
+  if(n==='task_control'){const T=BGT.cur;if(!T||T.done)return{ok:false,note:'No job is running now.'};T.cancel=true;dbg('task: he asked to stop — "'+T.label+'"');return{ok:true,stopped:T.label,note:'Stopping it now. Tell him in one short line.'}}
+  const T0=BGT.cur;
+  if(T0&&!T0.done&&BGT_SCREEN.test(n)){
+    if(T0.cancel&&Date.now()-T0.start>0){/* a stopped job is ending: let the new action wait a moment */const w=Date.now();while(!T0.done&&Date.now()-w<4000)await zz(200)}
+    if(!T0.done)return{busy:true,running:T0.label,note:'A phone job is using the screen right now ('+T0.label+'). Do not tap anything else. Wait for its result (it comes by itself), or call task_control stop if he wants to stop it. Tell him in one short line.'}}
+  /* screen sharing on by itself when she goes into another app for a job */
+  try{if(live&&NATIVE&&/^(phone_more|youtube|youtube_seo|open_google|ui_click|ui_tap_at|whatsapp_chat)$/.test(n)&&!(n==='phone_more'&&/^(screenshot|screen_off|installed)$/.test(String(a.action||'')))
+      &&typeof scrIsOn==='function'&&!scrIsOn()&&plug('MayraMedia')&&typeof shareScreen==='function'){shareScreen(true,'open').then(r=>{dbg('screen sharing: on by itself for '+n+' (she goes into another app)'+(r&&r.screen_shared?'':' — not allowed'))}).catch(()=>{})}}catch(e){}
+  const run=async()=>{let r=await _bgtTool.call(this,n,a);
+    if(n==='youtube'&&r&&!r.error&&String(a.query||'').trim()&&ytWantPlay(a)){const y=await ytPlay(a.query);if(y){r=Object.assign({},r,y);if(y.playing===true){delete r.on_screen;delete r.next;delete r.note_play}}}
+    return r};
+  if(!(live&&bgtEligible(n,a)))return await run();
+  const T={id:++BGT.seq,name:n,label:bgtLabel(n,a),start:Date.now(),steps:[],done:false,cancel:false};BGT.cur=T;
+  const p=run().then(r=>r,e=>({error:String(e&&e.message||e)}));
+  const r=await Promise.race([p,zz(2500).then(()=>BGT_WAIT)]);
+  if(r!==BGT_WAIT){T.done=true;T.end=Date.now();T.short=bgtShort(r);BGT.last=T;BGT.cur=null;return r}
+  dbg('task: "'+T.label+'" goes on in the background — she can talk meanwhile');
+  p.then(res=>{T.done=true;T.end=Date.now();T.short=bgtShort(res);if(BGT.cur===T)BGT.cur=null;BGT.last=T;bgtDeliver(T)});
+  return{status:'working_in_background',task:T.label,note:'The job is running by itself now. Tell him in ONE short line that you are doing it, in your own character. You can keep talking with him meanwhile. The result will come to you by itself as [TASK DONE] — do not call this tool again and do not guess the result. If he asks what you are doing, say this job (task_status gives the latest step). If he says stop, call task_control stop.'}};
+const _bgtSx=sysExtra;
+sysExtra=function(){return _bgtSx.apply(this,arguments)
+ +'\nWORK AND TALK: long phone jobs (Play Store updates/installs, YouTube play, YouTube SEO) run in the background. While one runs, keep talking with him normally. If he asks "kya kar rahi ho / kya hua / kitna reh gaya", answer about THAT job (call task_status for the latest step) — never a greeting or small talk instead. Only "ruk jao / band karo / cancel" stops it (task_control stop); a question never stops it. When [TASK DONE] comes, tell him the real result briefly.'};
 
 
 /* ---- call screen ---- */

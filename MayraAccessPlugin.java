@@ -381,9 +381,16 @@ public class MayraAccessPlugin extends Plugin {
         String uri = call.getString("uri", "");
         String pkg = call.getString("pkg", "");
         JSObject o = new JSObject();
+        // (2026-12-11) optional "action": opens an app page by its intent action (e.g. the Play Store's own "My apps" page)
+        String action = call.getString("action", "");
         String[] pkgs = pkg.isEmpty() ? new String[]{""} : pkg.split(",");
         for (String p : pkgs) {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+            Intent i;
+            if (action != null && !action.isEmpty()) {
+                i = new Intent(action);
+                if (!uri.isEmpty()) i.setData(Uri.parse(uri));
+                if (!p.isEmpty()) i.setPackage(p);
+            } else i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
             if (!p.isEmpty()) i.setPackage(p);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (startAny(i)) { o.put("ok", true); call.resolve(o); return; }

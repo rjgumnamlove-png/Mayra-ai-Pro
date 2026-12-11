@@ -124,15 +124,44 @@ public class MayraWakeService extends Service {
                     .newInstance(model, 16000f, GRAMMAR);
             try { recCls.getMethod("setWords", boolean.class).invoke(recognizer, true); } catch (Throwable ignored) { }   // per-word confidence
             int min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            record = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
-                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 3200));
-            record.startRecording();
+            record = null;
+            long freeSince = 0, lastCheck = 0, gotAt = 0; long needFree = 2000;   // (2026-12-11) needFree grows when the mic is taken away right after we got it
             byte[] buf = new byte[3200];
             byte[] prev = new byte[3200]; int prevN = 0;
             long hold = 0;   // (2026-12-09) keep feeding for a while after any sound, so soft words are heard whole
             java.lang.reflect.Method accept = recCls.getMethod("acceptWaveForm", byte[].class, int.class);
             java.lang.reflect.Method result = recCls.getMethod("getResult");
             while (running) {
+                /* (2026-12-09) he recorded a WhatsApp voice note himself while Mayra's wake listening ran in the background,
+                   and his voice came out with small cuts and scratches: two apps were taking the mic at once. Now, the moment
+                   another app records (WhatsApp voice note, call, voice typing, recorder), Mayra lets go of the mic completely
+                   and takes it back only 2 s after that app is done. */
+                long now0 = System.currentTimeMillis();
+                if (record == null) {
+                    if (otherUsesMic()) { freeSince = 0; try { Thread.sleep(400); } catch (InterruptedException ie) { } continue; }
+                    if (freeSince == 0) freeSince = now0;
+                    if (now0 - freeSince < needFree) { try { Thread.sleep(300); } catch (InterruptedException ie) { } continue; }
+                    try {
+                        record = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000,
+                                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, 3200));
+                        record.startRecording();
+                    } catch (Throwable te) { try { if (record != null) record.release(); } catch (Throwable ig) { } record = null; try { Thread.sleep(1000); } catch (InterruptedException ie) { } continue; }
+                    lastCheck = now0; gotAt = now0;
+                }
+                if (gotAt > 0 && needFree > 2000 && now0 - gotAt > 60000) needFree = 2000;   // a calm minute: back to normal
+                if (now0 - lastCheck > 300) {
+                    lastCheck = now0;
+                    if (otherUsesMic()) {
+                        try { record.stop(); } catch (Throwable ig) { }
+                        try { record.release(); } catch (Throwable ig) { }
+                        record = null; freeSince = 0; prevN = 0; hold = 0;
+                        /* (2026-12-11) taken away again soon after we got it: wait longer next time (2 s → 6 s → 18 s → 30 s),
+                           because each grab-and-let-go makes a small cut in the other app's recording (his WhatsApp voice note) */
+                        if (now0 - gotAt < 15000) needFree = Math.min(needFree * 3, 30000);
+                        skip(waFront ? "listening paused: WhatsApp is open (so his voice notes record clean)" : "listening paused: another app is using the mic (next try after " + (needFree / 1000) + " s quiet)");
+                        continue;
+                    }
+                }
                 int n = record.read(buf, 0, buf.length);
                 if (n <= 0) continue;
                 // Save battery: only hand audio to the recognizer when there is some sound.
@@ -226,6 +255,43 @@ public class MayraWakeService extends Service {
     private boolean mediaPlaying() {
         try { android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE); return am != null && am.isMusicActive(); }
         catch (Throwable t) { return false; }
+    }
+
+    /* another app records right now (not us), or the phone is in a call / call mode */
+    private boolean waFront = false; private long frontReadAt = 0;
+    /* the app in front, as Mayra's accessibility service wrote it (read at most once a second) */
+    private boolean whatsappFront() {
+        long now = System.currentTimeMillis();
+        if (now - frontReadAt < 1000) return waFront;
+        frontReadAt = now;
+        try {
+            File f = new File(getFilesDir(), "mayra_front");
+            if (!f.exists()) { waFront = false; return false; }
+            byte[] b = new byte[Math.min(200, (int) f.length())];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { int n = in.read(b); waFront = n > 0 && new String(b, 0, n, "UTF-8").trim().startsWith("com.whatsapp"); }
+        } catch (Throwable t) { waFront = false; }
+        return waFront;
+    }
+
+    private boolean otherUsesMic() {
+        try {
+            if (whatsappFront()) return true;   // (2026-12-11) WhatsApp open: keep off the mic, his voice notes stay clean
+            android.media.AudioManager am = (android.media.AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return false;
+            if (am.getMode() != android.media.AudioManager.MODE_NORMAL) return true;
+            if (Build.VERSION.SDK_INT >= 24) {
+                int mine = record != null ? record.getAudioSessionId() : -1;
+                java.util.List<android.media.AudioRecordingConfiguration> l = am.getActiveRecordingConfigurations();
+                if (l != null) for (android.media.AudioRecordingConfiguration c : l) {
+                    if (c.getClientAudioSessionId() == mine) {
+                        if (Build.VERSION.SDK_INT >= 29 && c.isClientSilenced()) return true;   // Android gave the mic to another app
+                        continue;
+                    }
+                    if (c.getClientAudioSource() != 1999) return true;   // 1999 = the phone's own hotword listener
+                }
+            }
+        } catch (Throwable t) { }
+        return false;
     }
 
     /* another app records (WhatsApp voice note, keyboard voice typing, recorder) or a call is on: never wake then */

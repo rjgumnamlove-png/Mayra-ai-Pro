@@ -48,6 +48,7 @@ public class MayraAccessService extends AccessibilityService {
     // ---------- armed WhatsApp tasks (auto Send / auto Call) ----------
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        try { frontNote(event); } catch (Exception ignored) {}
         try { ttWatchEvent(event); } catch (Exception ignored) {}
         try { learnEvent(event); } catch (Exception ignored) {}
         try { watchEvent(event); } catch (Exception ignored) {}
@@ -817,6 +818,19 @@ public class MayraAccessService extends AccessibilityService {
         JSONArray out = new JSONArray(); for (int i = 0; i < l.size() && i < max; i++) out.put(l.get(i));
         return out;
     }
+    /* (2026-12-11) the app in front is written to a tiny file when it changes, so the "Hi Mayra" listener (it runs in its
+       own process) knows when WhatsApp is open and keeps off the mic — his voice notes then record clean */
+    private static String frontLast = "";
+    private void frontNote(AccessibilityEvent e) {
+        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
+        CharSequence pc = e.getPackageName(); if (pc == null) return;
+        String pk = pc.toString();
+        if (pk.isEmpty() || pk.equals("android") || pk.equals("com.android.systemui") || pk.contains("inputmethod") || pk.contains("keyboard")) return;
+        if (pk.equals(frontLast)) return;
+        frontLast = pk;
+        try (java.io.FileOutputStream f = new java.io.FileOutputStream(new java.io.File(getFilesDir(), "mayra_front"))) { f.write(pk.getBytes("UTF-8")); } catch (Exception ignored) { }
+    }
+
     private void watchEvent(AccessibilityEvent e) {
         if (watchMap == null) watchLoad(this);
         if (!watching) return;
