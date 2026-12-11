@@ -12506,7 +12506,7 @@ async function licRecheck(force){if(!unlocked||!/^https:\/\//.test(LICENSE_URL))
   try{const d=await licCall('check',sv.key);if(d&&d.ok){sv.t=Date.now();try{localStorage.setItem('mayra_lic',JSON.stringify(sv))}catch(e){}return}if(d&&d.ok===false)revokeNow(d.reason)}catch(e){}}
 setInterval(()=>licRecheck(false),5*60*1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)licRecheck(false)});
-const APP_VER='1.6',UPDATE_URL='https://script.google.com/macros/s/AKfycbyjpthUa4I5t9T2NJk1zz4v3b-yCj27KAmpwgvKEw563BqF0RBA9GLamZacEmX8oF6vOw/exec',DL_DEFAULT='https://apkpure.com/p/com.rjbilal.mayraai';
+const APP_VER='1.7',UPDATE_URL='https://script.google.com/macros/s/AKfycbyjpthUa4I5t9T2NJk1zz4v3b-yCj27KAmpwgvKEw563BqF0RBA9GLamZacEmX8oF6vOw/exec',DL_DEFAULT='https://apkpure.com/p/com.rjbilal.mayraai';
 const escH=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function vgt(a,b){const x=String(a||'0').split('.').map(n=>parseInt(n,10)||0),y=String(b||'0').split('.').map(n=>parseInt(n,10)||0);for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q)return p>q}return false}
 let upd=null,news=[],lastUpd=0;
