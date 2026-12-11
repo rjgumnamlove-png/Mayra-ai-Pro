@@ -133,6 +133,35 @@ public class MayraAccessPlugin extends Plugin {
     }
 
     /* (2026-12-09) which app is really in front (Mayra's bubble / screen sharing keep her page "visible" inside other apps) */
+    /* (2026-12-11) while Mayra talks (and a few seconds after, when he answers) another app's music / video is turned
+       down by Android ("ducked"), the way phone assistants do it — she is heard clearly and his voice is not lost in the
+       music. on=false gives the sound back to that app. */
+    private android.media.AudioFocusRequest vfReq;
+    @PluginMethod
+    public void voiceFocus(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", true));
+        JSObject o = new JSObject();
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+            o.put("music", am != null && am.isMusicActive());
+            if (am != null && Build.VERSION.SDK_INT >= 26) {
+                if (on) {
+                    if (vfReq == null) vfReq = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                            .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANT)
+                                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                            .setOnAudioFocusChangeListener(fc -> { })
+                            .build();
+                    o.put("granted", am.requestAudioFocus(vfReq) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+                } else {
+                    if (vfReq != null) am.abandonAudioFocusRequest(vfReq);
+                    o.put("granted", false);
+                }
+            }
+        } catch (Throwable t) { o.put("error", String.valueOf(t)); }
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void frontApp(PluginCall call) {
         JSObject o = new JSObject();
@@ -539,6 +568,15 @@ public class MayraAccessPlugin extends Plugin {
         org.json.JSONObject m = MayraAccessService.screenMap();
         if (m == null) { call.reject("not enabled"); return; }
         try { call.resolve(JSObject.fromJSONObject(m)); } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
+    /* (2026-12-11) press and hold at x,y (percent) until waVoiceStop — for TikTok voice comments */
+    @PluginMethod
+    public void holdAt(PluginCall call) {
+        JSObject o = new JSObject();
+        Double x = call.getDouble("x", 50.0), y = call.getDouble("y", 50.0);
+        o.put("ok", MayraAccessService.holdPercent(x == null ? 50f : x.floatValue(), y == null ? 50f : y.floatValue()));
+        call.resolve(o);
     }
 
     @PluginMethod

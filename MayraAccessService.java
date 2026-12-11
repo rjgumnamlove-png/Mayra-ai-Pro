@@ -553,6 +553,15 @@ public class MayraAccessService extends AccessibilityService {
     }
 
     // tap a point given in percent of the screen (for icons that have no text at all)
+    /* (2026-12-11) press and keep holding at a place given in percent (TikTok's voice-comment mic, any "hold to record"
+       button). The same chained hold as WhatsApp's mic; voiceHoldStop() lets go. */
+    static boolean holdPercent(float px, float py) {
+        MayraAccessService s = instance;
+        if (s == null) return false;
+        DisplayMetrics dm = realMetrics(s);
+        return voiceHoldStart(dm.widthPixels * px / 100f, dm.heightPixels * py / 100f);
+    }
+
     static boolean tapPercent(float px, float py) {
         MayraAccessService s = instance;
         if (s == null) return false;
